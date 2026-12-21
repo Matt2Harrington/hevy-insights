@@ -1,0 +1,19 @@
+// Build settings shared by every configuration.
+// Per-developer values live in Secrets.xcconfig, which is not tracked.
+// Copy Secrets.example.xcconfig to Secrets.xcconfig and fill it in.
+
+// Placeholder: replace with your own bundle identifier in Secrets.xcconfig.
+APP_BUNDLE_ID = com.example.hevyinsights
+
+// Working title until a name is chosen.
+INFOPLIST_KEY_CFBundleDisplayName = Insights
+
+// The URL scheme the token broker redirects back to after Hevy sign-in.
+HEVY_CALLBACK_SCHEME = hevyinsights
+
+// Empty until Secrets.xcconfig supplies them. With these empty the app runs in demo mode only.
+HEVY_CLIENT_ID =
+HEVY_REDIRECT_URI =
+HEVY_TOKEN_BROKER_URL =
+
+#include? "Secrets.xcconfig"

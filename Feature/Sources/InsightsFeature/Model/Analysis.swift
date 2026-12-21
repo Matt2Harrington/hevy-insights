@@ -1,0 +1,181 @@
+import Engine
+import Foundation
+import HevyKit
+import InsightsData
+
+// Everything the screens show, computed in one pass from a Hevy snapshot and the health days.
+// Demo mode feeds a made-up snapshot through this same function.
+
+/// One explanation that holds for a stalled lift, with the routine change that goes with it.
+struct FindingReport: Identifiable, Equatable {
+    let finding: Finding
+    /// Nil when no routine can be copied for this change.
+    let change: RoutineChange?
+
+    var id: Finding.Kind { finding.kind }
+}
+
+struct LiftReport: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let assessment: PlateauAssessment
+    let trend: [TrendPoint]
+    let record: TrendPoint?
+    let sessionVolumes: [SessionVolume]
+    let weeks: [WeekVolume]
+    /// Explanations consistent with the stall, most confident first. Empty unless stalled.
+    let likelyFindings: [FindingReport]
+    /// Explanations that were tested and did not hold, or could not be tested.
+    let otherFindings: [Finding]
+    let windowDays: Int
+    let baselineDays: Int
+    let assessedAt: Date
+}
+
+struct LiftVolume: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let sets: Int
+    let tonnageKg: Double
+}
+
+struct RoutineChoice: Identifiable, Equatable {
+    let id: String
+    let title: String
+}
+
+struct TodayBriefing: Equatable {
+    let date: Date
+    let result: DailyCallResult
+    let recovery: [RecoveryTrend]
+    /// Working sets per week, oldest first, ending with the last 7 days.
+    let loadWeeks: [WeekVolume]
+    let usualWeek: UsualWeek?
+    /// True when the load covers only the muscle groups in today's session.
+    let loadIsForPlannedMuscles: Bool
+    let plan: PlannedSession?
+    /// False when the session shown is the app's guess at what comes next.
+    let planWasPicked: Bool
+    /// Nil when no food was logged in the last five weeks.
+    let nutrition: NutritionSummary?
+    /// Work per lift over the last `volumeDays`, largest first.
+    let liftVolumes: [LiftVolume]
+    let volumeDays: Int
+}
+
+struct InsightsContent: Equatable {
+    let isDemo: Bool
+    let syncedAt: Date?
+    let today: TodayBriefing
+    let lifts: [LiftReport]
+    let routines: [RoutineChoice]
+}
+
+enum InsightsAnalysis {
+    static let loadWeeks = 12
+    static let volumeWeeks = 4
+    static let chartWeeks = 12
+
+    static func make(
+        snapshot: HevySnapshot, lastNight: DailyHealth?, history: [DailyHealth],
+        nutrition: [DailyNutrition] = [], bodyWeightKg: Double? = nil,
+        plannedRoutineID: String?, isDemo: Bool, now: Date
+    ) -> InsightsContent {
+        let detector = PlateauDetector()
+        let diagnosis = PlateauDiagnosis()
+        let mainLifts = TrainingHistory.mainLifts(
+            from: TrainingHistory.liftHistories(from: snapshot.workouts), now: now
+        )
+
+        let reports = mainLifts.map { lift in
+            let assessment = detector.assess(sessions: lift.sessions, now: now)
+            // Explanations are only looked for once a lift has actually stalled.
+            let findings =
+                assessment.status == .stalled
+                ? diagnosis.diagnose(sessions: lift.sessions, now: now, nutrition: nutrition, bodyWeightKg: bodyWeightKg)
+                : []
+            let trend = OneRepMax.trend(of: lift.sessions)
+            return LiftReport(
+                id: lift.id,
+                name: lift.name,
+                assessment: assessment,
+                trend: trend,
+                record: OneRepMax.record(in: trend),
+                sessionVolumes: TrainingVolume.perSession(of: lift.sessions),
+                weeks: TrainingVolume.weekly(of: lift.sessions, now: now, weeks: chartWeeks),
+                likelyFindings: findings.filter { $0.verdict == .holds }.map { finding in
+                    FindingReport(
+                        finding: finding,
+                        change: RoutineChangeBuilder.change(for: finding.kind, lift: lift, snapshot: snapshot, now: now)
+                    )
+                },
+                otherFindings: findings.filter { $0.verdict != .holds },
+                windowDays: detector.settings.windowDays,
+                baselineDays: detector.settings.baselineDays,
+                assessedAt: now
+            )
+        }
+
+        // Today's session: the one the person picked, else the likeliest next in their rotation.
+        let picked = plannedRoutineID.flatMap { id in snapshot.routines.first { $0.id == id } }
+        let plan =
+            picked.map { SessionPlanner.session(for: $0, templates: snapshot.templates) }
+            ?? SessionPlanner.nextSession(
+                routines: snapshot.routines, workouts: snapshot.workouts, templates: snapshot.templates, now: now
+            )
+
+        // Load is judged on the muscle groups about to be trained when they are known.
+        let muscles = plan.map(\.muscles).flatMap { $0.isEmpty ? nil : $0 }
+        let loadWeeks = TrainingVolume.weekly(
+            of: TrainingHistory.sessions(from: snapshot.workouts, training: muscles, templates: snapshot.templates),
+            now: now, weeks: Self.loadWeeks
+        )
+
+        let call = DailyCall()
+        let volumes = mainLifts.map { lift in
+            let weeks = TrainingVolume.weekly(of: lift.sessions, now: now, weeks: volumeWeeks)
+            return LiftVolume(
+                id: lift.id, name: lift.name,
+                sets: weeks.reduce(0) { $0 + $1.sets },
+                tonnageKg: weeks.reduce(0) { $0 + $1.tonnageKg }
+            )
+        }
+
+        return InsightsContent(
+            isDemo: isDemo,
+            syncedAt: isDemo ? nil : snapshot.syncedAt,
+            today: TodayBriefing(
+                date: now,
+                result: call.decide(lastNight: lastNight, history: history, load: TrainingVolume.load(from: loadWeeks)),
+                recovery: call.recoveryTrends(lastNight: lastNight, history: history),
+                loadWeeks: loadWeeks,
+                usualWeek: TrainingVolume.usualWeek(before: loadWeeks),
+                loadIsForPlannedMuscles: muscles != nil,
+                plan: plan,
+                planWasPicked: picked != nil,
+                nutrition: NutritionAnalysis().summarize(days: nutrition, bodyWeightKg: bodyWeightKg, now: now),
+                liftVolumes: volumes.filter { $0.tonnageKg > 0 }.sorted { $0.tonnageKg > $1.tonnageKg },
+                volumeDays: volumeWeeks * 7
+            ),
+            lifts: byAttention(reports),
+            routines: snapshot.routines
+                .map { RoutineChoice(id: $0.id, title: $0.title) }
+                .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        )
+    }
+
+    /// Stalled lifts first, then progressing ones, then those with too little data.
+    /// Within each group the most-trained lift stays first.
+    private static func byAttention(_ reports: [LiftReport]) -> [LiftReport] {
+        func rank(_ report: LiftReport) -> Int {
+            switch report.assessment.status {
+            case .stalled: 0
+            case .progressing: 1
+            case .notEnoughData: 2
+            }
+        }
+        return reports.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+}

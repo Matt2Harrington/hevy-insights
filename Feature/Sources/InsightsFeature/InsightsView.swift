@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// The whole feature behind one view, for a host that wants it as it stands.
+///
+/// A host with its own navigation uses the three screens directly instead:
+/// `InsightsTodayView`, `InsightsLiftsView` and `InsightsConnectionsView`, all driven by the
+/// same `InsightsModel`.
+///
+/// The same structure is used at every window size, so folding or unfolding an iPhone Duo
+/// keeps the selected tab, the scroll position and the open lift.
+public struct InsightsView: View {
+    let model: InsightsModel
+
+    public init(model: InsightsModel) {
+        self.model = model
+    }
+
+    public var body: some View {
+        TabView {
+            Tab("Today", systemImage: "heart.text.square") {
+                InsightsTodayView(model: model)
+            }
+            Tab("Lifts", systemImage: "chart.line.uptrend.xyaxis") {
+                InsightsLiftsView(model: model)
+            }
+            Tab("Sources", systemImage: "link") {
+                InsightsConnectionsView(model: model)
+            }
+        }
+        .tint(Theme.accent)
+        .task { await model.start() }
+    }
+}
+
+#Preview {
+    InsightsView(model: InsightsModel(hevy: NoHevyAccount(), recovery: NoRecoverySource()))
+}

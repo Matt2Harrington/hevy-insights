@@ -1,0 +1,19 @@
+# Per-developer config. Never commit.
+Secrets.xcconfig
+.dev.vars
+.env
+.env.*
+
+# Swift and Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+Package.resolved
+
+# Cloudflare Workers
+node_modules/
+.wrangler/
+
+.DS_Store

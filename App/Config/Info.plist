@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>HevyClientID</key>
+	<string>$(HEVY_CLIENT_ID)</string>
+	<key>HevyRedirectURI</key>
+	<string>$(HEVY_REDIRECT_URI)</string>
+	<key>HevyTokenBrokerURL</key>
+	<string>$(HEVY_TOKEN_BROKER_URL)</string>
+	<key>HevyCallbackScheme</key>
+	<string>$(HEVY_CALLBACK_SCHEME)</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Sleep, heart rate variability and resting heart rate are compared with your own usual to suggest how hard to train today. Logged food and body weight are used to show how you have been eating around your training. All of it stays on this device.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Hevy sign-in callback</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(HEVY_CALLBACK_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

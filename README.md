@@ -1,0 +1,96 @@
+# Hevy Insights (working title)
+
+A feature for [Hevy](https://www.hevyapp.com), built as a module with a small container app around it. It combines your Hevy training history with Apple Health recovery data and turns it into a daily call (push, train as planned, or back off), charts of what is behind that call, and for each lift that has stopped improving, what most likely explains it and a routine change you can save in one tap. Built for Hevy Labs.
+
+This is an independent project. It is not operated or endorsed by Hevy.
+
+## Status
+
+What exists today:
+
+- **Hevy sign-in and sync**: "Connect with Hevy" (OAuth through the token broker, tokens in the Keychain), a full history fetch, then incremental syncs from the change feed. Disconnecting deletes the Hevy data kept on the device.
+- **Apple Health import**: sleep, heart rate variability and resting heart rate, plus logged food (calories, protein, carbs, fat) and body weight, read on the device and never sent anywhere.
+- **Nutrition**: the last 7 days of eating against your own 4 weeks before, protein per kg of body weight, and the macro split. Food comes from whichever meal-logging app writes to Apple Health; Hevy's API has no nutrition data.
+- **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
+- **Lifts**: estimated one-rep max, top set weight, session volume and sessions a week for each main lift, a stall detector, and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
+- **Routine changes**: a before-and-after preview, saved to Hevy as a new routine. Nothing existing is edited.
+- **Demo mode**: a made-up account run through the same pipeline, shown whenever no account is connected.
+
+Not built yet: the remaining plateau checks (recovery, fatigue, exercise order, body weight), the follow-up report on a change, and a widget.
+
+Not yet exercised against a real account: sign-in, sync and saving a routine need a Hevy OAuth app, which this repository does not contain. They are covered by unit tests against the published API schema.
+
+## Principles
+
+- A finding says "most likely", shows its evidence, and carries a confidence level.
+- When there is not enough data, the app says so.
+- Fixed rules decide. No language model is involved.
+- Health data stays on the device.
+- Nothing in Hevy is overwritten. Changes are written as a new routine.
+- Training guidance only. Not medical advice.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `Core/` | Swift package with no UI: `HevyKit` (API client), `Engine` (rules), `InsightsData` (history mapping, cache, sync, routine changes), `DemoData`, and their tests |
+| `Feature/` | Swift package: `InsightsFeature` (the screens), plus `HevyConnect` and `HealthImport`, two adapters a host may or may not need |
+| `App/` | The container app. One file that hands the feature a Hevy account and a health source |
+| `backend/token-broker/` | Cloudflare Worker that holds the OAuth client secret |
+
+`Engine` imports only Foundation: no network, no database, no HealthKit. Every rule has a test.
+
+## Adding the feature to another app
+
+`InsightsFeature` does not know how sign-in or HealthKit work. The host supplies both through two small protocols in `Feature/Sources/InsightsFeature/Hosting.swift`:
+
+- `HevyAccount`: whether someone is signed in, and a `HevyClient` for them.
+- `RecoverySource`: one `DailyHealth` per day.
+- `NutritionSource` (optional): one `DailyNutrition` per day and a body weight. Leave it out and the nutrition parts are not shown.
+
+```swift
+import InsightsFeature
+
+@State private var model = InsightsModel(hevy: myAccount, recovery: myHealthSource, nutrition: myFoodLog)
+
+var body: some View {
+    InsightsView(model: model)   // the whole feature, with its own tabs
+}
+```
+
+A host with its own navigation uses the screens directly: `InsightsTodayView`, `InsightsLiftsView` and `InsightsConnectionsView`, all driven by the same model.
+
+The container app uses `OAuthHevyAccount` from `HevyConnect` and `AppleHealthSource` from `HealthImport`. An app that already has a Hevy session, such as Hevy itself, would link `InsightsFeature` alone, wrap its session in a `HevyAccount` whose `canDisconnect` is false, and leave both adapters and the token broker out.
+
+Known gaps for a real integration: strings are not in a string catalog yet, and suggested weights are rounded to 2.5 kg steps even for accounts that use pounds.
+
+## Run the tests
+
+```bash
+swift test --package-path Core
+```
+
+## Run the app
+
+Open `App/HevyInsights.xcodeproj` and run the `HevyInsights` scheme on an iPhone simulator. With no configuration it runs on demo data.
+
+Apple Health needs the HealthKit capability, which is already in `App/Config/HevyInsights.entitlements`. A simulator has no health data unless you add some in its Health app.
+
+## Connect to Hevy
+
+Hevy's token endpoint requires a client secret, which cannot ship in an app. The token broker holds it.
+
+1. Create an OAuth app at <https://developers.hevy.com/apps> with the scopes `read-workout`, `modify-routine`, `read-exercise` and `read-profile`, and no others. `modify-routine` already covers reading routines. Body measurements are not requested from Hevy: body weight comes from Apple Health and stays on the device.
+2. Deploy the broker and give it the credentials:
+
+   ```bash
+   cd backend/token-broker
+   npx wrangler deploy
+   npx wrangler secret put HEVY_CLIENT_ID
+   npx wrangler secret put HEVY_CLIENT_SECRET
+   ```
+
+3. On the Hevy app, register the redirect URI `https://<your-broker-host>/oauth/callback`.
+4. Copy `App/Config/Secrets.example.xcconfig` to `App/Config/Secrets.xcconfig` and fill it in. That file is not tracked.
+
+No secret, token or key belongs in this repository.
