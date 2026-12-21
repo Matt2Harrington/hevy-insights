@@ -20,7 +20,7 @@ public struct InsightsView: View {
             Tab("Today", systemImage: "heart.text.square") {
                 InsightsTodayView(model: model)
             }
-            Tab("Lifts", systemImage: "chart.line.uptrend.xyaxis") {
+            Tab("Lifts", systemImage: "dumbbell") {
                 InsightsLiftsView(model: model)
             }
             Tab("Sources", systemImage: "link") {

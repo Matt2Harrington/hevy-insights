@@ -9,10 +9,8 @@ import SwiftUI
 struct BalancedColumns: Layout {
     var minimumColumnWidth: CGFloat = 320
     var maximumColumns = 2
-    /// Space between columns.
-    var spacing: CGFloat = Theme.columnGap
-    /// Space between one panel and the next below it.
-    var rowSpacing: CGFloat = Theme.gap
+    /// Space between columns, and between one panel and the next below it.
+    var spacing: CGFloat = Theme.band
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? minimumColumnWidth
@@ -43,7 +41,7 @@ struct BalancedColumns: Layout {
         for subview in subviews {
             let column = heights.indices.min { heights[$0] < heights[$1] } ?? 0
             let size = subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil))
-            let y = heights[column] == 0 ? 0 : heights[column] + rowSpacing
+            let y = heights[column] == 0 ? 0 : heights[column] + spacing
             frames.append(
                 CGRect(x: CGFloat(column) * (columnWidth + spacing), y: y, width: columnWidth, height: size.height)
             )

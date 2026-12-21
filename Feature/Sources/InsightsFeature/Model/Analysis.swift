@@ -19,8 +19,13 @@ struct LiftReport: Identifiable, Equatable {
     let id: String
     let name: String
     let assessment: PlateauAssessment
+    /// Nil when the exercise's template has not been synced.
+    let primaryMuscle: MuscleGroup?
+    let secondaryMuscles: [MuscleGroup]
     let trend: [TrendPoint]
-    let record: TrendPoint?
+    let records: LiftRecords
+    /// Every session with its workout and sets, newest first.
+    let log: [SessionLog]
     let sessionVolumes: [SessionVolume]
     let weeks: [WeekVolume]
     /// Explanations consistent with the stall, most confident first. Empty unless stalled.
@@ -35,7 +40,6 @@ struct LiftReport: Identifiable, Equatable {
 struct LiftVolume: Identifiable, Equatable {
     let id: String
     let name: String
-    let sets: Int
     let tonnageKg: Double
 }
 
@@ -48,6 +52,8 @@ struct TodayBriefing: Equatable {
     let date: Date
     let result: DailyCallResult
     let recovery: [RecoveryTrend]
+    /// The last 7 calendar days across all training.
+    let week: TrainingWeek
     /// Working sets per week, oldest first, ending with the last 7 days.
     let loadWeeks: [WeekVolume]
     let usualWeek: UsualWeek?
@@ -87,6 +93,7 @@ enum InsightsAnalysis {
             from: TrainingHistory.liftHistories(from: snapshot.workouts), now: now
         )
 
+        let templates = Dictionary(snapshot.templates.map { ($0.id, $0) }) { first, _ in first }
         let reports = mainLifts.map { lift in
             let assessment = detector.assess(sessions: lift.sessions, now: now)
             // Explanations are only looked for once a lift has actually stalled.
@@ -94,13 +101,15 @@ enum InsightsAnalysis {
                 assessment.status == .stalled
                 ? diagnosis.diagnose(sessions: lift.sessions, now: now, nutrition: nutrition, bodyWeightKg: bodyWeightKg)
                 : []
-            let trend = OneRepMax.trend(of: lift.sessions)
             return LiftReport(
                 id: lift.id,
                 name: lift.name,
                 assessment: assessment,
-                trend: trend,
-                record: OneRepMax.record(in: trend),
+                primaryMuscle: templates[lift.id]?.primaryMuscleGroup,
+                secondaryMuscles: templates[lift.id]?.secondaryMuscleGroups ?? [],
+                trend: OneRepMax.trend(of: lift.sessions),
+                records: LiftRecords(sessions: lift.sessions),
+                log: TrainingHistory.log(of: lift.id, in: snapshot.workouts),
                 sessionVolumes: TrainingVolume.perSession(of: lift.sessions),
                 weeks: TrainingVolume.weekly(of: lift.sessions, now: now, weeks: chartWeeks),
                 likelyFindings: findings.filter { $0.verdict == .holds }.map { finding in
@@ -136,7 +145,6 @@ enum InsightsAnalysis {
             let weeks = TrainingVolume.weekly(of: lift.sessions, now: now, weeks: volumeWeeks)
             return LiftVolume(
                 id: lift.id, name: lift.name,
-                sets: weeks.reduce(0) { $0 + $1.sets },
                 tonnageKg: weeks.reduce(0) { $0 + $1.tonnageKg }
             )
         }
@@ -148,6 +156,7 @@ enum InsightsAnalysis {
                 date: now,
                 result: call.decide(lastNight: lastNight, history: history, load: TrainingVolume.load(from: loadWeeks)),
                 recovery: call.recoveryTrends(lastNight: lastNight, history: history),
+                week: TrainingHistory.week(from: snapshot.workouts, now: now),
                 loadWeeks: loadWeeks,
                 usualWeek: TrainingVolume.usualWeek(before: loadWeeks),
                 loadIsForPlannedMuscles: muscles != nil,

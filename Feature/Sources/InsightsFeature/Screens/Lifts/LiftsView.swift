@@ -1,4 +1,5 @@
 import Engine
+import HevyKit
 import SwiftUI
 
 /// Every main lift and whether it is moving. A list that pushes a detail screen on a narrow
@@ -51,35 +52,43 @@ private struct LiftList: View {
 
     var body: some View {
         if !lifts.isEmpty {
-            List(lifts, selection: $selection) { lift in
-                LiftRow(
-                    name: lift.name,
-                    presentation: LiftPresentation(lift.assessment, windowDays: lift.windowDays, baselineDays: lift.baselineDays),
-                    latest: lift.trend.last?.estimate.value,
-                    trend: lift.trend,
-                    isSelected: lift.id == selection
+            List(selection: $selection) {
+                SectionLabel(
+                    title: "Main lifts",
+                    help: "The lifts you train most: at least 3 sessions in the last 12 weeks. Stalled ones come first."
                 )
-                .listRowBackground(lift.id == selection ? Theme.surfaceRaised : Theme.page)
-                .listRowSeparatorTint(Theme.hairline)
-                .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-            }
-            .listStyle(.plain)
-            .pageBackground()
-            .toolbar {
-                if isDemo {
-                    ToolbarItem(placement: .topBarTrailing) { DemoBadge() }
+                .listRowBackground(Theme.page)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 16, leading: Theme.margin, bottom: 4, trailing: Theme.margin))
+                .selectionDisabled()
+                ForEach(lifts) { lift in
+                    LiftRow(
+                        name: lift.name,
+                        muscle: lift.primaryMuscle,
+                        presentation: LiftPresentation(lift.assessment, windowDays: lift.windowDays, baselineDays: lift.baselineDays),
+                        trend: lift.trend,
+                        isSelected: lift.id == selection
+                    )
+                    .listRowBackground(lift.id == selection ? Theme.fill : Theme.page)
+                    .listRowSeparatorTint(Theme.hairline)
+                    // Separators span the row's content, from the badge to the chevron.
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+                    .listRowInsets(EdgeInsets(top: 14, leading: Theme.margin, bottom: 14, trailing: Theme.margin))
                 }
             }
+            .listStyle(.plain)
+            .pageStyle()
+            .toolbar { DemoToolbarItem(isDemo: isDemo) }
         } else if !hasContent, activity != .idle {
             SyncProgress(activity: activity)
-                .pageBackground()
         } else {
             ContentUnavailableView(
                 "No lifts to analyse yet",
-                systemImage: "chart.line.uptrend.xyaxis",
+                systemImage: "dumbbell",
                 description: Text("A lift shows here once it has 3 sessions in the last 12 weeks.")
             )
-            .pageBackground()
+            .pageStyle()
         }
     }
 }
@@ -94,40 +103,40 @@ private struct LiftDetailPane: View {
         } else {
             ContentUnavailableView(
                 "Pick a lift",
-                systemImage: "chart.line.uptrend.xyaxis",
+                systemImage: "dumbbell",
                 description: Text("Its charts and what most likely explains its trend show here.")
             )
-            .pageBackground()
+            .pageStyle()
         }
     }
 }
 
 private struct LiftRow: View {
     let name: String
+    let muscle: MuscleGroup?
     let presentation: LiftPresentation
-    let latest: Double?
     let trend: [TrendPoint]
     let isSelected: Bool
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            // The trend line is dropped where the text would have to wrap to make room for it,
-            // such as the narrow list column beside an open lift.
+        HStack(spacing: 14) {
+            ExerciseBadge()
+            // The trend line is dropped for want of width, never because of one lift's long name,
+            // so either every row has one or none does.
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: 12) {
+                HStack(spacing: 10) {
                     summary
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 0)
                     Sparkline(points: trend)
                 }
+                .frame(idealWidth: 230)
                 HStack(spacing: 0) {
                     summary
                     Spacer(minLength: 0)
                 }
+                .frame(idealWidth: 0)
             }
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            RowChevron()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -135,20 +144,16 @@ private struct LiftRow: View {
     }
 
     private var summary: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(name)
-                .font(.headline)
-            StatusLabel(status: presentation.status, text: presentation.headline)
-                .font(.subheadline)
-            if let latest {
-                Text("Estimated 1RM \(Format.weight(latest))\(presentation.change.map { " (\($0))" } ?? "")")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(presentation.evidence)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                .text(.body)
+            if let muscle {
+                Text(muscle.name)
+                    .text(.detail)
+                    .foregroundStyle(Theme.label)
             }
+            StatusLabel(status: presentation.status, text: presentation.headline)
+                .text(.caption)
         }
         .fixedSize(horizontal: false, vertical: true)
     }

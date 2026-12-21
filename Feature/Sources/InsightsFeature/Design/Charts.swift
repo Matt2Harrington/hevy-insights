@@ -2,8 +2,9 @@ import Charts
 import Engine
 import SwiftUI
 
-// One line chart and one bar chart, used everywhere. A single blue for data, grey for
-// everything that is not data, thin marks, and a reference line that names itself.
+// One line chart and one bar chart, used everywhere and drawn as Hevy draws them: straight blue
+// segments with small dots, blue bars with grey ones for context, values with their unit on the
+// left. A single blue for data and grey for everything else.
 
 struct SeriesPoint: Identifiable, Equatable {
     let date: Date
@@ -14,6 +15,53 @@ struct SeriesPoint: Identifiable, Equatable {
     /// The point closest in time to `date`.
     static func nearest(to date: Date, in points: [SeriesPoint]) -> SeriesPoint? {
         points.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+    }
+}
+
+/// The line over a chart: a bold value with what it is beside it in blue, and room on the right
+/// for the button that changes the range.
+struct ChartHeading<Trailing: View>: View {
+    let value: String
+    let caption: Text
+    @ViewBuilder let trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // The two stack when they do not fit on one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    number
+                    context
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    number
+                    context
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            trailing
+        }
+    }
+
+    private var number: some View {
+        Text(value)
+            .text(.heading)
+            .contentTransition(.numericText())
+            .fixedSize()
+    }
+
+    private var context: some View {
+        caption
+            .text(.body)
+            .foregroundStyle(Theme.accent)
+            .lineLimit(1)
+    }
+}
+
+extension ChartHeading where Trailing == EmptyView {
+    init(value: String, caption: Text) {
+        self.init(value: value, caption: caption) { EmptyView() }
     }
 }
 
@@ -54,32 +102,30 @@ struct LineChartView: View {
                 RectangleMark(
                     xStart: .value("Window start", window.lowerBound), xEnd: .value("Window end", window.upperBound)
                 )
-                .foregroundStyle(Theme.band)
+                .foregroundStyle(Theme.wash)
             }
             if let band, let first = points.first, let last = points.last {
                 RectangleMark(
                     xStart: .value("Start", first.date), xEnd: .value("End", last.date),
                     yStart: .value("Usual low", band.lowerBound), yEnd: .value("Usual high", band.upperBound)
                 )
-                .foregroundStyle(Theme.band)
+                .foregroundStyle(Theme.wash)
             }
             if let picked {
                 RuleMark(x: .value("Picked", picked.date))
                     .lineStyle(StrokeStyle(lineWidth: 1))
-                    .foregroundStyle(Theme.axis)
+                    .foregroundStyle(Theme.label)
             }
             ForEach(points) { point in
                 LineMark(x: .value("Date", point.date), y: .value("Value", point.value))
-                    // Sessions are joined with a curve; nightly readings jump around, so they get straight segments.
-                    .interpolationMethod(marksEveryPoint ? .monotone : .linear)
                     .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .foregroundStyle(Theme.series)
+                    .foregroundStyle(Theme.accent)
             }
             // Drawn after the line, so its label stays readable where the line runs through it.
             if let reference {
                 RuleMark(y: .value("Reference", reference.value))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                    .foregroundStyle(Theme.chartInk)
+                    .foregroundStyle(Theme.label)
                     .annotation(position: .top, alignment: .leading, spacing: 2) {
                         ReferenceLabel(text: reference.label)
                     }
@@ -125,13 +171,13 @@ struct BarChartView: View {
         Chart {
             ForEach(bars) { bar in
                 BarMark(x: .value("Date", bar.date), y: .value("Value", bar.value), width: .fixed(barWidth))
-                    .clipShape(.rect(topLeadingRadius: 4, topTrailingRadius: 4))
+                    .clipShape(.rect(topLeadingRadius: 2, topTrailingRadius: 2))
                     .foregroundStyle(color(for: bar))
             }
             if let reference {
                 RuleMark(y: .value("Reference", reference.value))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
-                    .foregroundStyle(Theme.chartInk)
+                    .foregroundStyle(Theme.label)
                     .annotation(position: .top, alignment: .leading, spacing: 2) {
                         ReferenceLabel(text: reference.label)
                     }
@@ -144,38 +190,38 @@ struct BarChartView: View {
     }
 
     private func color(for bar: SeriesPoint) -> Color {
-        if let picked { return bar.id == picked.id ? Theme.series : Theme.seriesMuted }
-        if let emphasizedFrom { return bar.date >= emphasizedFrom ? Theme.series : Theme.seriesMuted }
-        guard let emphasized else { return Theme.series }
-        return bar.date == emphasized ? Theme.series : Theme.seriesMuted
+        if let picked { return bar.id == picked.id ? Theme.accent : Theme.barMuted }
+        if let emphasizedFrom { return bar.date >= emphasizedFrom ? Theme.accent : Theme.barMuted }
+        guard let emphasized else { return Theme.accent }
+        return bar.date == emphasized ? Theme.accent : Theme.barMuted
     }
 }
 
-/// The name and number of a reference line, on a patch of the card colour so it stays
+/// The name and number of a reference line, on a patch of the page colour so it stays
 /// readable where the data crosses it.
 private struct ReferenceLabel: View {
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.caption2)
-            .foregroundStyle(Theme.chartInk)
+            .text(.micro)
+            .foregroundStyle(Theme.label)
             .padding(.horizontal, 4)
             .padding(.vertical, 1)
-            .background(Theme.surface.opacity(0.9), in: .rect(cornerRadius: 4))
+            .background(Theme.page.opacity(0.9), in: .rect(cornerRadius: 4))
     }
 }
 
-/// A data point: the series colour with a ring of the card colour, so it stays clear where it crosses the line.
+/// A data point: the series colour with a ring of the page colour, so it stays clear where it crosses the line.
 private struct ChartDot: View {
     let isPicked: Bool
 
     var body: some View {
         Circle()
-            .fill(Theme.series)
-            .frame(width: isPicked ? 11 : 8, height: isPicked ? 11 : 8)
-            .padding(2)
-            .background(Theme.surface, in: .circle)
+            .fill(Theme.accent)
+            .frame(width: isPicked ? 11 : 6, height: isPicked ? 11 : 6)
+            .padding(isPicked ? 2 : 0)
+            .background(Theme.page, in: .circle)
     }
 }
 
@@ -194,23 +240,37 @@ extension View {
             .chartYAxis {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
-                        .foregroundStyle(Theme.grid)
+                        .foregroundStyle(Theme.hairline)
                     AxisValueLabel {
                         if let amount = value.as(Double.self) {
-                            Text(yLabel(amount))
+                            AxisText(text: Text(yLabel(amount)))
                         }
                     }
-                    .font(.caption2)
-                    .foregroundStyle(Theme.chartInk)
                 }
             }
             .chartXAxis {
-                AxisMarks(values: .automatic(desiredCount: 4)) { _ in
-                    AxisValueLabel(format: .dateTime.day().month(.abbreviated))
-                        .font(.caption2)
-                        .foregroundStyle(Theme.chartInk)
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                    AxisValueLabel {
+                        if let date = value.as(Date.self) {
+                            AxisText(text: Text(date, format: .dateTime.day().month(.abbreviated)))
+                        }
+                    }
                 }
             }
+            .chartPlotStyle { plot in
+                plot.overlay(alignment: .leading) { Theme.hairline.frame(width: 1) }
+            }
+    }
+}
+
+private struct AxisText: View {
+    let text: Text
+
+    var body: some View {
+        text
+            .text(.micro)
+            .foregroundStyle(Theme.label)
+            .fixedSize()
     }
 }
 
@@ -231,27 +291,14 @@ struct Sparkline: View {
     var body: some View {
         Chart(points) { point in
             LineMark(x: .value("Date", point.date), y: .value("Estimated 1RM", point.estimate.value))
-                .interpolationMethod(.monotone)
                 .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }
-        .foregroundStyle(Theme.series)
+        .foregroundStyle(Theme.accent)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartYScale(domain: domain)
         .chartLegend(.hidden)
-        .frame(width: 72, height: 32)
+        .frame(width: 56, height: 28)
         .accessibilityHidden(true)
-    }
-}
-
-/// One horizontal bar of a ranked list: square where it starts, rounded where the value ends.
-struct RankedBar: Shape {
-    /// 0 to 1 of the available width.
-    let fraction: Double
-
-    func path(in rect: CGRect) -> Path {
-        let width = max(rect.width * min(max(fraction, 0), 1), rect.height / 2)
-        return UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4)
-            .path(in: CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height))
     }
 }

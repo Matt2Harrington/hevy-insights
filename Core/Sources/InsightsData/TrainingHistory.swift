@@ -38,18 +38,11 @@ public enum TrainingHistory {
             a.startTime != b.startTime ? a.startTime < b.startTime : a.id < b.id
         }
         for workout in oldestFirst {
-            var order: [String] = []
-            var sets: [String: [LiftSet]] = [:]
-            for exercise in workout.exercises.sorted(by: { $0.index < $1.index }) {
-                let lifted = exercise.sets.sorted { $0.index < $1.index }.compactMap(liftSet)
-                guard !lifted.isEmpty else { continue }
-                let id = exercise.exerciseTemplateID
-                if sets[id] == nil { order.append(id) }
-                sets[id, default: []].append(contentsOf: lifted)
-                names[id] = exercise.title
-            }
-            for id in order {
-                sessions[id, default: []].append(LiftSession(date: workout.startTime, sets: sets[id] ?? []))
+            for (id, entries) in Dictionary(grouping: workout.exercises, by: \.exerciseTemplateID) {
+                let sets = liftSets(of: id, in: workout)
+                guard !sets.isEmpty else { continue }
+                sessions[id, default: []].append(LiftSession(date: workout.startTime, sets: sets))
+                names[id] = entries.max { $0.index < $1.index }?.title
             }
         }
 
@@ -102,6 +95,15 @@ public enum TrainingHistory {
         var primary: [String: MuscleGroup] = [:]
         for template in templates { primary[template.id] = template.primaryMuscleGroup }
         return primary
+    }
+
+    /// The sets of one exercise in one workout, in the order they were logged. Several entries of
+    /// the same exercise are joined.
+    static func liftSets(of templateID: String, in workout: Workout) -> [LiftSet] {
+        workout.exercises
+            .filter { $0.exerciseTemplateID == templateID }
+            .sorted { $0.index < $1.index }
+            .flatMap { exercise in exercise.sets.sorted { $0.index < $1.index }.compactMap(liftSet) }
     }
 
     private static func liftSet(_ set: WorkoutSet) -> LiftSet? {

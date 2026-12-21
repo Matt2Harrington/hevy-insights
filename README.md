@@ -12,8 +12,9 @@ What exists today:
 - **Apple Health import**: sleep, heart rate variability and resting heart rate, plus logged food (calories, protein, carbs, fat) and body weight, read on the device and never sent anywhere.
 - **Nutrition**: the last 7 days of eating against your own 4 weeks before, protein per kg of body weight, and the macro split. Food comes from whichever meal-logging app writes to Apple Health; Hevy's API has no nutrition data.
 - **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
-- **Lifts**: estimated one-rep max, top set weight, session volume and sessions a week for each main lift, a stall detector, and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
+- **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
 - **Routine changes**: a before-and-after preview, saved to Hevy as a new routine. Nothing existing is edited.
+- **Hevy's look**: the same page structure, colours, charts, record lists, set tables and routine editor as the Hevy app, in light and dark, on phones and on both screens of an iPhone Duo.
 - **Demo mode**: a made-up account run through the same pipeline, shown whenever no account is connected.
 
 Not built yet: the remaining plateau checks (recovery, fatigue, exercise order, body weight), the follow-up report on a change, and a widget.
@@ -35,6 +36,7 @@ Not yet exercised against a real account: sign-in, sync and saving a routine nee
 |---|---|
 | `Core/` | Swift package with no UI: `HevyKit` (API client), `Engine` (rules), `InsightsData` (history mapping, cache, sync, routine changes), `DemoData`, and their tests |
 | `Feature/` | Swift package: `InsightsFeature` (the screens), plus `HevyConnect` and `HealthImport`, two adapters a host may or may not need |
+| `Feature/Sources/InsightsFeature/` | `Design` (the Hevy-style pieces every screen is built from), `Screens`, `Presentation` (wording and units), `Model` |
 | `App/` | The container app. One file that hands the feature a Hevy account and a health source |
 | `backend/token-broker/` | Cloudflare Worker that holds the OAuth client secret |
 
@@ -42,7 +44,7 @@ Not yet exercised against a real account: sign-in, sync and saving a routine nee
 
 ## Adding the feature to another app
 
-`InsightsFeature` does not know how sign-in or HealthKit work. The host supplies both through two small protocols in `Feature/Sources/InsightsFeature/Hosting.swift`:
+`InsightsFeature` does not know how sign-in or HealthKit work. The host supplies both through small protocols in `Feature/Sources/InsightsFeature/Hosting.swift`:
 
 - `HevyAccount`: whether someone is signed in, and a `HevyClient` for them.
 - `RecoverySource`: one `DailyHealth` per day.
@@ -59,6 +61,15 @@ var body: some View {
 ```
 
 A host with its own navigation uses the screens directly: `InsightsTodayView`, `InsightsLiftsView` and `InsightsConnectionsView`, all driven by the same model.
+
+To match the host's typeface, name a font it has registered. Without this the system font is used:
+
+```swift
+InsightsView(model: model)
+    .insightsAppearance(InsightsAppearance(fontFamily: "Your Font"))
+```
+
+Every colour and size is in `Design/Theme.swift` and `Design/Appearance.swift`. The light colours were sampled from Hevy's published screenshots. No dark ones were found, so the dark colours are chosen to go with them.
 
 The container app uses `OAuthHevyAccount` from `HevyConnect` and `AppleHealthSource` from `HealthImport`. An app that already has a Hevy session, such as Hevy itself, would link `InsightsFeature` alone, wrap its session in a `HevyAccount` whose `canDisconnect` is false, and leave both adapters and the token broker out.
 

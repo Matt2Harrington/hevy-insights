@@ -9,6 +9,10 @@ public struct SessionVolume: Sendable, Equatable, Identifiable {
     public let reps: Int
     /// Weight times reps, summed over the working sets, in kilograms.
     public let tonnageKg: Double
+    /// The heaviest working set's weight.
+    public let heaviestKg: Double
+    /// The most weight times reps in one working set.
+    public let bestSetKg: Double
 
     public var id: Date { date }
 }
@@ -49,7 +53,9 @@ public enum TrainingVolume {
             date: session.date,
             sets: working.count,
             reps: working.reduce(0) { $0 + $1.reps },
-            tonnageKg: working.reduce(0) { $0 + max($1.weightKg, 0) * Double($1.reps) }
+            tonnageKg: working.reduce(0) { $0 + max($1.weightKg, 0) * Double($1.reps) },
+            heaviestKg: working.map { max($0.weightKg, 0) }.max() ?? 0,
+            bestSetKg: working.map { max($0.weightKg, 0) * Double($0.reps) }.max() ?? 0
         )
     }
 
