@@ -108,13 +108,15 @@ public enum TrainingHistory {
 
     private static func liftSet(_ set: WorkoutSet) -> LiftSet? {
         guard let reps = set.reps, reps > 0 else { return nil }
-        let kind: SetKind =
-            switch set.type {
-            case .warmup: .warmup
-            case .dropset: .dropset
-            case .failure: .failure
-            case .normal, .unknown: .normal
-            }
-        return LiftSet(kind: kind, weightKg: set.weightKg ?? 0, reps: reps)
+        return LiftSet(kind: kind(of: set.type), weightKg: set.weightKg ?? 0, reps: reps)
+    }
+
+    static func kind(of type: SetType) -> SetKind {
+        switch type {
+        case .warmup: .warmup
+        case .dropset: .dropset
+        case .failure: .failure
+        case .normal, .unknown: .normal
+        }
     }
 }

@@ -83,6 +83,7 @@ struct LineChartView: View {
     var marksEveryPoint = true
     /// How a value reads on the axis, with its unit: "12 reps".
     var yLabel: (Double) -> String = ChartAxis.plain
+    var xLabel: (Date) -> String = ChartAxis.day
     @Binding var selection: Date?
 
     private var picked: SeriesPoint? {
@@ -136,7 +137,7 @@ struct LineChartView: View {
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
-        .quietAxes(yLabel: yLabel, xLabel: ChartAxis.day)
+        .quietAxes(yLabel: yLabel, xLabel: xLabel)
         .chartXSelection(value: $selection)
         .sensoryFeedback(.selection, trigger: picked?.id)
     }
@@ -155,6 +156,7 @@ struct BarChartView: View {
     let edgePadding: TimeInterval
     /// How a value reads on the axis, with its unit.
     var yLabel: (Double) -> String = ChartAxis.plain
+    var xLabel: (Date) -> String = ChartAxis.day
     @Binding var selection: Date?
 
     private var picked: SeriesPoint? {
@@ -184,7 +186,7 @@ struct BarChartView: View {
             }
         }
         .chartXScale(domain: domain)
-        .quietAxes(yLabel: yLabel, xLabel: ChartAxis.day)
+        .quietAxes(yLabel: yLabel, xLabel: xLabel)
         .chartXSelection(value: $selection)
         .sensoryFeedback(.selection, trigger: picked?.id)
     }
@@ -311,6 +313,15 @@ enum ChartAxis {
 
     static func day(_ date: Date) -> String {
         date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    static func month(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated))
+    }
+
+    /// For charts over several years, where a day and month would repeat.
+    static func monthAndYear(_ date: Date) -> String {
+        date.formatted(.dateTime.month(.abbreviated).year())
     }
 }
 

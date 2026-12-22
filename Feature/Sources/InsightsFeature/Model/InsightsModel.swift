@@ -59,6 +59,7 @@ public final class InsightsModel {
     private enum Keys {
         static let prefersDemo = "insights.prefersDemo"
         static let weightUnit = "insights.weightUnit"
+        static let distanceUnit = "insights.distanceUnit"
     }
 
     /// - Parameters:
@@ -119,6 +120,7 @@ public final class InsightsModel {
             syncError = nil
             if let info = try? await client.userInfo() {
                 defaults.set(WeightUnit(hevy: info.weightUnit).rawValue, forKey: Keys.weightUnit)
+                defaults.set(DistanceUnit(hevy: info.distanceUnit).rawValue, forKey: Keys.distanceUnit)
             }
         } catch HevyAPIError.unauthorized, OAuthError.reauthenticationRequired {
             syncError = "Your Hevy sign-in has expired. Disconnect and connect again."
@@ -148,6 +150,7 @@ public final class InsightsModel {
         let date = now()
         if showsDemo {
             Format.weightUnit = .kilograms
+            Format.distanceUnit = .kilometers
             let health = DemoDay.health(now: date)
             content = InsightsAnalysis.make(
                 snapshot: DemoHevy.snapshot(now: date), lastNight: health.lastNight, history: health.history,
@@ -156,6 +159,7 @@ public final class InsightsModel {
             )
         } else if let snapshot {
             Format.weightUnit = defaults.string(forKey: Keys.weightUnit).flatMap(WeightUnit.init(rawValue:)) ?? .kilograms
+            Format.distanceUnit = defaults.string(forKey: Keys.distanceUnit).flatMap(DistanceUnit.init(rawValue:)) ?? .kilometers
             // Today's entry is "last night"; everything before it is the baseline.
             let calendar = Calendar.current
             let lastNight = healthDays.first { calendar.isDate($0.date, inSameDayAs: date) }
@@ -183,6 +187,7 @@ public final class InsightsModel {
         await hevy.disconnect()
         try? await cache.deleteAll()
         defaults.removeObject(forKey: Keys.weightUnit)
+        defaults.removeObject(forKey: Keys.distanceUnit)
         snapshot = nil
         syncError = nil
         plannedRoutineID = nil

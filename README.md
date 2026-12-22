@@ -14,6 +14,7 @@ What exists today:
 - **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
 - **Correlations**: strength, volume, sleep and HRV over the last 90 days, each compared with what came before it (sleep, HRV, resting heart rate, calories, protein, carbs, sets). Each pair opens a chart of the days behind it. A pattern is only claimed when it is clearer than chance and is not just both sides drifting the same way, and it is never called a cause.
 - **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
+- **Medals**: every personal record you have ever set, as a 3D medal. Gold is still your record, silver was the best of its calendar year, bronze has been beaten. The open medal turns under a finger and leans as you tilt the phone; tap one for the workout that earned it, how the record has grown, and a picture to share. Hevy's API does not return its medals, so they are worked out from the workouts using Hevy's published list of record types.
 - **Routine changes**: a before-and-after preview, saved to Hevy as a new routine. Nothing existing is edited.
 - **Hevy's look**: the same page structure, colours, charts, record lists, set tables and routine editor as the Hevy app, in light and dark, on phones and on both screens of an iPhone Duo.
 - **Demo mode**: a made-up account run through the same pipeline, shown whenever no account is connected.
@@ -36,7 +37,7 @@ Not yet exercised against a real account: sign-in, sync and saving a routine nee
 | Path | What it is |
 |---|---|
 | `Core/` | Swift package with no UI: `HevyKit` (API client), `Engine` (rules), `InsightsData` (history mapping, cache, sync, routine changes), `DemoData`, and their tests |
-| `Feature/` | Swift package: `InsightsFeature` (the screens), plus `HevyConnect` and `HealthImport`, two adapters a host may or may not need |
+| `Feature/` | Swift package: `InsightsFeature` (the screens), `Medals3D` (medals drawn with RealityKit, every shape and material generated in code), plus `HevyConnect` and `HealthImport`, two adapters a host may or may not need |
 | `Feature/Sources/InsightsFeature/` | `Design` (the Hevy-style pieces every screen is built from), `Screens`, `Presentation` (wording and units), `Model` |
 | `App/` | The container app. One file that hands the feature a Hevy account and a health source |
 | `backend/token-broker/` | Cloudflare Worker that holds the OAuth client secret |
@@ -61,7 +62,7 @@ var body: some View {
 }
 ```
 
-A host with its own navigation uses the screens directly: `InsightsTodayView`, `InsightsLiftsView` and `InsightsConnectionsView`, all driven by the same model.
+A host with its own navigation uses the screens directly: `InsightsTodayView`, `InsightsLiftsView`, `InsightsMedalsView` and `InsightsConnectionsView`, all driven by the same model.
 
 To match the host's typeface, name a font it has registered. Without this the system font is used:
 
@@ -73,6 +74,8 @@ InsightsView(model: model)
 Every colour and size is in `Design/Theme.swift` and `Design/Appearance.swift`. The light colours were sampled from Hevy's published screenshots. No dark ones were found, so the dark colours are chosen to go with them.
 
 The container app uses `OAuthHevyAccount` from `HevyConnect` and `AppleHealthSource` from `HealthImport`. An app that already has a Hevy session, such as Hevy itself, would link `InsightsFeature` alone, wrap its session in a `HevyAccount` whose `canDisconnect` is false, and leave both adapters and the token broker out.
+
+Medals may not match Hevy's own one for one: the first time an exercise is done sets the mark to beat and earns nothing here, a session earns each record once, and how Hevy treats either is not documented.
 
 Known gaps for a real integration: strings are not in a string catalog yet, and suggested weights are rounded to 2.5 kg steps even for accounts that use pounds.
 

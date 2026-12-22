@@ -20,11 +20,29 @@ import Testing
     @Test func theWorkoutsMapBackToTheDemoLifts() throws {
         let histories = TrainingHistory.liftHistories(from: snapshot.workouts)
         let lifts = DemoLifts.all(now: now)
+        let earlier = DemoLifts.earlier(now: now)
 
-        #expect(histories.count == lifts.count)
+        // Push-ups are the only other exercise with repetitions.
+        #expect(histories.count == lifts.count + 1)
         for lift in lifts {
             let history = try #require(histories.first { $0.name == lift.name })
-            #expect(history.sessions == lift.sessions.sorted { $0.date < $1.date })
+            let sessions = earlier.filter { $0.name == lift.name }.flatMap(\.sessions) + lift.sessions
+            #expect(history.sessions == sessions.sorted { $0.date < $1.date })
+        }
+    }
+
+    @Test func theEarlierYearsStayOutOfEveryRecentWindow() throws {
+        let recent = daysAgo(150)
+        let histories = TrainingHistory.liftHistories(from: snapshot.workouts)
+
+        #expect(DemoLifts.earlier(now: now).flatMap(\.sessions).allSatisfy { $0.date < recent })
+        #expect(Set(TrainingHistory.mainLifts(from: histories, now: now).map(\.name)) == Set(DemoLifts.all(now: now).map(\.name)))
+        for lift in DemoLifts.all(now: now) {
+            let history = try #require(histories.first { $0.name == lift.name })
+            #expect(
+                PlateauDetector().assess(sessions: history.sessions, now: now)
+                    == PlateauDetector().assess(sessions: lift.sessions, now: now)
+            )
         }
     }
 
@@ -32,7 +50,9 @@ import Testing
         #expect(snapshot.syncedAt == now)
         #expect(snapshot.workouts == snapshot.workouts.sorted { $0.startTime > $1.startTime })
         #expect(Set(snapshot.workouts.map(\.id)).count == snapshot.workouts.count)
-        #expect(snapshot.workouts.count == DemoLifts.all(now: now).map(\.sessions.count).reduce(0, +))
+        let lifts = DemoLifts.all(now: now) + DemoLifts.earlier(now: now)
+        let routineWorkouts = snapshot.workouts.filter { $0.routineID != nil }
+        #expect(routineWorkouts.count == lifts.map(\.sessions.count).reduce(0, +))
         #expect(snapshot.routines.map(\.title) == ["Push Day", "Leg Day", "Pull Day"])
 
         // Every exercise anywhere in the account has a template.
@@ -40,10 +60,10 @@ import Testing
         let used = snapshot.workouts.flatMap(\.exercises).map(\.exerciseTemplateID)
             + snapshot.routines.flatMap(\.exercises).map(\.exerciseTemplateID)
         #expect(Set(used).isSubset(of: known))
-        #expect(known.count == 6)
+        #expect(known.count == 9)
 
-        // Every workout was started from a routine that has its exercise.
-        for workout in snapshot.workouts {
+        // Every workout started from a routine has an exercise of that routine.
+        for workout in routineWorkouts {
             let routine = snapshot.routines.first { $0.id == workout.routineID }
             #expect(routine?.exercises.contains { $0.exerciseTemplateID == workout.exercises.first?.exerciseTemplateID } == true)
         }
@@ -56,6 +76,7 @@ import Testing
             "Bench Press (Barbell)": .chest, "Incline Bench Press (Dumbbell)": .chest,
             "Overhead Press (Barbell)": .shoulders, "Triceps Pushdown": .triceps,
             "Squat (Barbell)": .quadriceps, "Deadlift (Barbell)": .lowerBack,
+            "Push Up": .chest, "Plank": .abdominals, "Running": .cardio,
         ])
     }
 

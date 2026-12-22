@@ -18,12 +18,16 @@ let package = Package(
         .target(
             name: "InsightsFeature",
             dependencies: [
+                "Medals3D",
                 .product(name: "Engine", package: "Core"),
                 .product(name: "HevyKit", package: "Core"),
                 .product(name: "InsightsData", package: "Core"),
                 .product(name: "DemoData", package: "Core"),
             ]
         ),
+        // Medals drawn with RealityKit: one live, or still pictures of many. Every shape, material
+        // and light is generated, and it depends on nothing else here.
+        .target(name: "Medals3D"),
         // "Connect with Hevy" for an app outside Hevy: OAuth through the token broker, tokens in the Keychain.
         .target(
             name: "HevyConnect",

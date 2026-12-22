@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The whole feature behind one view, for a host that wants it as it stands.
 ///
-/// A host with its own navigation uses the three screens directly instead:
-/// `InsightsTodayView`, `InsightsLiftsView` and `InsightsConnectionsView`, all driven by the
+/// A host with its own navigation uses the screens directly instead: `InsightsTodayView`,
+/// `InsightsLiftsView`, `InsightsMedalsView` and `InsightsConnectionsView`, all driven by the
 /// same `InsightsModel`.
 ///
 /// The same structure is used at every window size, so folding or unfolding an iPhone Duo
@@ -22,6 +22,9 @@ public struct InsightsView: View {
             }
             Tab("Lifts", systemImage: "dumbbell") {
                 InsightsLiftsView(model: model)
+            }
+            Tab("Medals", systemImage: "medal") {
+                InsightsMedalsView(model: model)
             }
             Tab("Sources", systemImage: "link") {
                 InsightsConnectionsView(model: model)

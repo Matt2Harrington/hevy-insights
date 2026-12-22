@@ -50,6 +50,37 @@ public enum DemoLifts {
         return lift("Overhead Press (Barbell)", now: now, topSets: topSets, warmupKg: 30)
     }
 
+    /// The same lifts from about a year and a half ago up to five months ago, before the stretch
+    /// `all` covers. Old enough that no rule about recent training looks at them; they are there
+    /// so the medal case has more than one year in it.
+    public static func earlier(now: Date) -> [DemoLift] {
+        [
+            lift(
+                "Bench Press (Barbell)", now: now,
+                topSets: [
+                    (520, 60, 5), (492, 65, 5), (464, 67.5, 6), (430, 72.5, 5), (395, 75, 5), (360, 77.5, 5),
+                    (325, 80, 5), (290, 80, 6), (250, 82.5, 5), (215, 85, 5), (180, 87.5, 5),
+                ],
+                warmupKg: 40
+            ),
+            lift(
+                "Squat (Barbell)", now: now,
+                topSets: [
+                    (515, 70, 5), (480, 80, 5), (445, 87.5, 5), (405, 95, 5), (370, 100, 4), (330, 102.5, 5),
+                    (285, 107.5, 5), (240, 112.5, 5), (195, 117.5, 5),
+                ],
+                warmupKg: 50
+            ),
+            lift(
+                "Deadlift (Barbell)", now: now,
+                topSets: [
+                    (510, 90, 5), (470, 100, 5), (420, 115, 5), (365, 125, 5), (310, 135, 5), (255, 145, 5), (200, 150, 5),
+                ],
+                warmupKg: 60
+            ),
+        ]
+    }
+
     /// Each entry is (days before `now`, top-set weight, top-set reps). Every session gets a
     /// warmup and two lighter back-off sets around the top set.
     private static func lift(

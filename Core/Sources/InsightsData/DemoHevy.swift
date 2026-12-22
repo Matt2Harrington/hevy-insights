@@ -49,17 +49,59 @@ public enum DemoHevy {
         ),
     ]
 
-    /// A made-up account built from `DemoLifts.all(now:)`: one workout per lift session (same
+    /// Exercises that log something other than weight and reps. They have no routine and, having
+    /// no weight, no part in any lift analysis; they are here for the medals they earn.
+    private struct Extra {
+        let template: ExerciseTemplate
+        let workoutTitle: String
+        /// (days before now, what was done).
+        let sessions: [(daysAgo: Double, set: WorkoutSet)]
+    }
+
+    private static let extras = [
+        Extra(
+            template: ExerciseTemplate(
+                id: "demo-push-up", title: "Push Up", type: "reps_only", primaryMuscleGroup: .chest,
+                secondaryMuscleGroups: [.triceps, .shoulders], equipment: "none"
+            ),
+            workoutTitle: "Hotel Workout",
+            sessions: [(410, 20), (340, 24), (270, 30), (190, 36)].map { days, reps in
+                (days, WorkoutSet(index: 0, type: .normal, reps: reps))
+            }
+        ),
+        Extra(
+            template: ExerciseTemplate(
+                id: "demo-plank", title: "Plank", type: "duration", primaryMuscleGroup: .abdominals, equipment: "none"
+            ),
+            workoutTitle: "Core",
+            sessions: [(300, 60), (210, 90), (100, 105), (44, 120), (17, 150)].map { days, seconds in
+                (days, WorkoutSet(index: 0, type: .normal, durationSeconds: seconds))
+            }
+        ),
+        Extra(
+            template: ExerciseTemplate(
+                id: "demo-running", title: "Running", type: "distance_duration", primaryMuscleGroup: .cardio, equipment: "none"
+            ),
+            workoutTitle: "Morning Run",
+            sessions: [(380, 3_000, 1_080), (220, 5_000, 1_740), (75, 7_500, 2_610), (24, 10_000, 3_420)].map { days, metres, seconds in
+                (days, WorkoutSet(index: 0, type: .normal, distanceMeters: metres, durationSeconds: seconds))
+            }
+        ),
+    ]
+
+    /// A made-up account built from `DemoLifts.all(now:)` and `DemoLifts.earlier(now:)`: one workout per lift session (same
     /// dates, same sets, warmups included), the routines "Push Day" (`DemoDay.plan`), "Leg Day"
-    /// and "Pull Day", and one template per exercise. Bench and overhead press workouts link to
+    /// and "Pull Day", and one template per exercise, plus the `extras`. Bench and overhead press workouts link to
     /// Push Day, squat to Leg Day, deadlift to Pull Day.
     public static func snapshot(now: Date) -> HevySnapshot {
         // Before the oldest demo workout.
-        let created = now.addingTimeInterval(-150 * 86_400)
+        let created = now.addingTimeInterval(-540 * 86_400)
 
+        let earlier = DemoLifts.earlier(now: now)
         let workouts = DemoLifts.all(now: now).flatMap { lift -> [Workout] in
             guard let exercise = exercises.first(where: { $0.name == lift.name }) else { return [] }
-            let sessions = lift.sessions.sorted { $0.date < $1.date }
+            let sessions = (lift.sessions + earlier.filter { $0.name == lift.name }.flatMap(\.sessions))
+                .sorted { $0.date < $1.date }
             return sessions.enumerated().map { number, session in
                 let end = session.date.addingTimeInterval(3_600)
                 return Workout(
@@ -79,6 +121,22 @@ public enum DemoHevy {
             }
         }
 
+        let extraWorkouts = extras.flatMap { extra in
+            extra.sessions.enumerated().map { number, session in
+                let start = now.addingTimeInterval(-session.daysAgo * 86_400)
+                let end = start.addingTimeInterval(max(session.set.durationSeconds ?? 0, 900))
+                return Workout(
+                    id: "\(extra.template.id)-\(number + 1)", title: extra.workoutTitle,
+                    startTime: start, endTime: end, updatedAt: end, createdAt: end,
+                    exercises: [
+                        WorkoutExercise(
+                            index: 0, title: extra.template.title, exerciseTemplateID: extra.template.id, sets: [session.set]
+                        )
+                    ]
+                )
+            }
+        }
+
         let push = DemoDay.plan.exercises.map { (name: $0.name, sets: $0.sets, reps: $0.reps, weightKg: $0.weightKg) }
         let routines = [
             routine(id: plannedRoutineID, created: created, plan: push),
@@ -92,10 +150,10 @@ public enum DemoHevy {
                 primaryMuscleGroup: exercise.primary, secondaryMuscleGroups: exercise.secondary,
                 equipment: exercise.equipment
             )
-        }
+        } + extras.map(\.template)
 
         return HevySnapshot(
-            workouts: HevySnapshot.newestFirst(workouts), routines: routines, templates: templates, syncedAt: now
+            workouts: HevySnapshot.newestFirst(workouts + extraWorkouts), routines: routines, templates: templates, syncedAt: now
         )
     }
 

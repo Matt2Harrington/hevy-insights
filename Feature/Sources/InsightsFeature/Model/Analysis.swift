@@ -76,6 +76,8 @@ struct InsightsContent: Equatable {
     let syncedAt: Date?
     let today: TodayBriefing
     let lifts: [LiftReport]
+    /// Every personal record ever set, newest first.
+    let medals: [Medal]
     let routines: [RoutineChoice]
 }
 
@@ -172,6 +174,7 @@ enum InsightsAnalysis {
                 )
             ),
             lifts: byAttention(reports),
+            medals: MedalCase.medals(from: snapshot.workouts, templates: snapshot.templates),
             routines: snapshot.routines
                 .map { RoutineChoice(id: $0.id, title: $0.title) }
                 .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
