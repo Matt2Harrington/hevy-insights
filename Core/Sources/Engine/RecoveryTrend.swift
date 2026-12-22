@@ -40,11 +40,9 @@ extension DailyCall {
         }
 
         return DailyCall.recoveryMeasurements.compactMap { measurement in
-            let points = window
-                .sorted { $0.date < $1.date }
-                .compactMap { day in
-                    day[keyPath: measurement.value].map { RecoveryTrend.Point(date: day.date, value: $0) }
-                }
+            let points = window.compactMap { day in
+                day[keyPath: measurement.value].map { RecoveryTrend.Point(date: day.date, value: $0) }
+            }
             let latest = lastNight.flatMap { night in
                 night[keyPath: measurement.value].map { RecoveryTrend.Point(date: night.date, value: $0) }
             }

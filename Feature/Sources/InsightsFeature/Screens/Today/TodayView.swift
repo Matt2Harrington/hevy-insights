@@ -28,6 +28,11 @@ public struct InsightsTodayView: View {
                     LiftDetailView(lift: lift, model: model, tab: .analysis)
                 }
             }
+            .navigationDestination(for: CorrelationFinding.ID.self) { id in
+                if let content = model.content, let finding = content.today.correlations.first(where: { $0.id == id }) {
+                    CorrelationDetailView(finding: finding, isDemo: content.isDemo)
+                }
+            }
         }
     }
 }
@@ -71,6 +76,10 @@ private struct TodaySections: View {
                 plannedRoutineID: $plannedRoutineID
             )
             .entrance(order: 7)
+            // Last, because its height changes with the chip picked. Anything after it could
+            // move to the other column.
+            CorrelationsSection(findings: briefing.correlations)
+                .entrance(order: 8)
         }
     }
 }

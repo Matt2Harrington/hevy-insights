@@ -136,7 +136,7 @@ struct LineChartView: View {
             }
         }
         .chartYScale(domain: .automatic(includesZero: false))
-        .quietAxes(yLabel: yLabel)
+        .quietAxes(yLabel: yLabel, xLabel: ChartAxis.day)
         .chartXSelection(value: $selection)
         .sensoryFeedback(.selection, trigger: picked?.id)
     }
@@ -184,7 +184,7 @@ struct BarChartView: View {
             }
         }
         .chartXScale(domain: domain)
-        .quietAxes(yLabel: yLabel)
+        .quietAxes(yLabel: yLabel, xLabel: ChartAxis.day)
         .chartXSelection(value: $selection)
         .sensoryFeedback(.selection, trigger: picked?.id)
     }
@@ -194,6 +194,84 @@ struct BarChartView: View {
         if let emphasizedFrom { return bar.date >= emphasizedFrom ? Theme.accent : Theme.barMuted }
         guard let emphasized else { return Theme.accent }
         return bar.date == emphasized ? Theme.accent : Theme.barMuted
+    }
+}
+
+struct ScatterPoint: Identifiable, Equatable {
+    let id: Date
+    let x: Double
+    let y: Double
+
+    /// The point closest to a place on the chart. Each axis is measured against the spread of the
+    /// points along it, so the two count alike whatever their units.
+    static func nearest(toX x: Double, y: Double, in points: [ScatterPoint]) -> ScatterPoint? {
+        func spread(_ values: [Double]) -> Double {
+            max((values.max() ?? 0) - (values.min() ?? 0), .leastNonzeroMagnitude)
+        }
+        let (width, height) = (spread(points.map(\.x)), spread(points.map(\.y)))
+        func distance(_ point: ScatterPoint) -> Double { hypot((point.x - x) / width, (point.y - y) / height) }
+        return points.min { distance($0) < distance($1) }
+    }
+}
+
+/// One measurement against another, a dot per day. Drag to pick the day nearest the finger; the
+/// owner shows the reading.
+struct ScatterChartView: View {
+    /// The average height of the dots on one side of the chart, drawn as a dashed line.
+    struct Level: Identifiable, Equatable {
+        /// Which side, counted from the left.
+        let id: Int
+        let from: Double
+        let to: Double
+        let value: Double
+    }
+
+    let points: [ScatterPoint]
+    var levels: [Level] = []
+    var yLabel: (Double) -> String = ChartAxis.plain
+    var xLabel: (Double) -> String = ChartAxis.plain
+    @Binding var picked: ScatterPoint?
+
+    @State private var touchX: Double?
+    @State private var touchY: Double?
+
+    var body: some View {
+        Chart {
+            // Behind the dots and unlabelled, so no day is covered. The owner says what they are.
+            ForEach(levels) { level in
+                RuleMark(xStart: .value("From", level.from), xEnd: .value("To", level.to), y: .value("Average", level.value))
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    .foregroundStyle(Theme.label)
+            }
+            ForEach(points) { point in
+                PointMark(x: .value("Before", point.x), y: .value("After", point.y))
+                    .symbol { ScatterDot(isPicked: point == picked, isDimmed: picked != nil && point != picked) }
+            }
+        }
+        // The padding keeps dots at either end clear of the edges.
+        .chartXScale(domain: .automatic(includesZero: false), range: .plotDimension(padding: 12))
+        .chartYScale(domain: .automatic(includesZero: false), range: .plotDimension(padding: 8))
+        .quietAxes(yLabel: yLabel, xLabel: xLabel)
+        .chartXSelection(value: $touchX)
+        .chartYSelection(value: $touchY)
+        .onChange(of: [touchX, touchY]) {
+            picked = if let touchX, let touchY { ScatterPoint.nearest(toX: touchX, y: touchY, in: points) } else { nil }
+        }
+        .sensoryFeedback(.selection, trigger: picked?.id)
+    }
+}
+
+/// Slightly see-through, so days that land on each other show as a darker dot.
+private struct ScatterDot: View {
+    let isPicked: Bool
+    let isDimmed: Bool
+
+    var body: some View {
+        Circle()
+            .fill(Theme.accent.opacity(isPicked ? 1 : isDimmed ? 0.25 : 0.65))
+            .frame(width: isPicked ? 12 : 8, height: isPicked ? 12 : 8)
+            .padding(isPicked ? 2 : 0)
+            .background(isPicked ? Theme.page : .clear, in: .circle)
     }
 }
 
@@ -230,12 +308,18 @@ enum ChartAxis {
     static func plain(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...1)))
     }
+
+    static func day(_ date: Date) -> String {
+        date.formatted(.dateTime.day().month(.abbreviated))
+    }
 }
 
 extension View {
     /// Solid hairline gridlines and small grey labels, so the data is the only loud thing.
     /// Values sit on the left with their unit, where Hevy puts them.
-    fileprivate func quietAxes(yLabel: @escaping (Double) -> String) -> some View {
+    fileprivate func quietAxes<X: Plottable>(
+        yLabel: @escaping (Double) -> String, xLabel: @escaping (X) -> String
+    ) -> some View {
         self
             .chartYAxis {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { value in
@@ -251,8 +335,8 @@ extension View {
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { value in
                     AxisValueLabel {
-                        if let date = value.as(Date.self) {
-                            AxisText(text: Text(date, format: .dateTime.day().month(.abbreviated)))
+                        if let position = value.as(X.self) {
+                            AxisText(text: Text(xLabel(position)))
                         }
                     }
                 }

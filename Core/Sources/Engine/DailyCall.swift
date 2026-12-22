@@ -156,7 +156,7 @@ public struct DailyCall: Sendable {
     /// The days that form the baseline for a night on `date`: the `baselineDays` before it.
     func baselineWindow(before date: Date, in history: [DailyHealth]) -> [DailyHealth] {
         let start = date.addingTimeInterval(-Double(settings.baselineDays) * 86_400)
-        return history.filter { $0.date >= start && $0.date < date }
+        return history.filter { $0.date >= start && $0.date < date }.sorted { $0.date < $1.date }
     }
 
     private func lean(forDeviation deviation: Double) -> DailyCallResult.Lean {

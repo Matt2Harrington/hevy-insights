@@ -3,17 +3,30 @@ import Foundation
 
 /// Made-up recovery data and a made-up plan for today, for demo mode and tests.
 public enum DemoDay {
-    /// Five weeks of ordinary nights, then one short night with a lower HRV.
+    /// Thirteen weeks of ordinary nights, then one short night with a lower HRV. Nights
+    /// before a stronger session run longer, and HRV follows sleep a little, so there are
+    /// patterns for the app to find.
     public static func health(now: Date) -> (lastNight: DailyHealth, history: [DailyHealth]) {
+        let calendar = Calendar.current
+        let strength = Dictionary(
+            uniqueKeysWithValues: TrainingDay.all(from: DemoLifts.all(now: now).map(\.sessions), calendar: calendar)
+                .compactMap { day in day.strength.map { (day.date, $0) } }
+        )
         // Repeating offsets give a believable spread without any randomness.
         let sleepOffsets = [0.5, -0.8, 0.2, 1.0, -0.4, -0.9, 0.7, 0.0, -0.6, 0.9]
         let hrvOffsets = [4.0, -6, 2, 7, -3, -5, 6, 0, -4, 3, 5, -2]
         let heartOffsets = [1.0, -2, 0, 2, -1, 1, -1]
-        let history = (1...35).map { daysAgo in
-            DailyHealth(
-                date: now.addingTimeInterval(-Double(daysAgo) * 86_400),
-                sleepHours: 7.4 + sleepOffsets[daysAgo % sleepOffsets.count],
-                hrvSDNN: 62 + hrvOffsets[daysAgo % hrvOffsets.count],
+        let history = (1...90).map { daysAgo in
+            let date = now.addingTimeInterval(-Double(daysAgo) * 86_400)
+            var sleep = 7.4 + sleepOffsets[daysAgo % sleepOffsets.count]
+            if let strength = strength[calendar.startOfDay(for: date)] {
+                // Up to an hour either way between a weak session and a strong one.
+                sleep = 7.4 + sleepOffsets[daysAgo % sleepOffsets.count] * 0.65 + min(max((strength - 0.014) * 28, -1), 1)
+            }
+            return DailyHealth(
+                date: date,
+                sleepHours: sleep,
+                hrvSDNN: 62 + hrvOffsets[daysAgo % hrvOffsets.count] + (sleep - 7.4) * 2,
                 restingHR: 54 + heartOffsets[daysAgo % heartOffsets.count]
             )
         }

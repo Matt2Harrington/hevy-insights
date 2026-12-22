@@ -135,11 +135,12 @@ public final class InsightsModel {
         if case .syncing = activity { activity = .syncing(progress: progress) }
     }
 
-    /// Recovery covers the baseline plus last night. Food covers a stalled lift's window and
-    /// the weeks before it, which is the longest stretch any rule looks at.
+    /// Correlations look back over the longest stretch of any rule. One more day covers the
+    /// food eaten the day before the first of them.
     private func readHealth() async {
-        healthDays = await recovery.dailyHealth(days: 36, endingAt: now())
-        nutritionDays = await nutrition?.dailyNutrition(days: 71, endingAt: now()) ?? []
+        let days = CorrelationAnalysis.Settings().windowDays + 1
+        healthDays = await recovery.dailyHealth(days: days, endingAt: now())
+        nutritionDays = await nutrition?.dailyNutrition(days: days, endingAt: now()) ?? []
         bodyWeightKg = await nutrition?.bodyWeightKg()
     }
 

@@ -67,6 +67,8 @@ struct TodayBriefing: Equatable {
     /// Work per lift over the last `volumeDays`, largest first.
     let liftVolumes: [LiftVolume]
     let volumeDays: Int
+    /// Training, recovery and food compared day by day. Empty when no two share a day.
+    let correlations: [CorrelationFinding]
 }
 
 struct InsightsContent: Equatable {
@@ -89,9 +91,8 @@ enum InsightsAnalysis {
     ) -> InsightsContent {
         let detector = PlateauDetector()
         let diagnosis = PlateauDiagnosis()
-        let mainLifts = TrainingHistory.mainLifts(
-            from: TrainingHistory.liftHistories(from: snapshot.workouts), now: now
-        )
+        let histories = TrainingHistory.liftHistories(from: snapshot.workouts)
+        let mainLifts = TrainingHistory.mainLifts(from: histories, now: now)
 
         let templates = Dictionary(snapshot.templates.map { ($0.id, $0) }) { first, _ in first }
         let reports = mainLifts.map { lift in
@@ -164,7 +165,11 @@ enum InsightsAnalysis {
                 planWasPicked: picked != nil,
                 nutrition: NutritionAnalysis().summarize(days: nutrition, bodyWeightKg: bodyWeightKg, now: now),
                 liftVolumes: volumes.filter { $0.tonnageKg > 0 }.sorted { $0.tonnageKg > $1.tonnageKg },
-                volumeDays: volumeWeeks * 7
+                volumeDays: volumeWeeks * 7,
+                correlations: CorrelationAnalysis().analyze(
+                    training: TrainingDay.all(from: histories.map(\.sessions)),
+                    health: history + (lastNight.map { [$0] } ?? []), nutrition: nutrition, now: now
+                )
             ),
             lifts: byAttention(reports),
             routines: snapshot.routines

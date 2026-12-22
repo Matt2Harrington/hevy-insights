@@ -12,6 +12,7 @@ What exists today:
 - **Apple Health import**: sleep, heart rate variability and resting heart rate, plus logged food (calories, protein, carbs, fat) and body weight, read on the device and never sent anywhere.
 - **Nutrition**: the last 7 days of eating against your own 4 weeks before, protein per kg of body weight, and the macro split. Food comes from whichever meal-logging app writes to Apple Health; Hevy's API has no nutrition data.
 - **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
+- **Correlations**: strength, volume, sleep and HRV over the last 90 days, each compared with what came before it (sleep, HRV, resting heart rate, calories, protein, carbs, sets). Each pair opens a chart of the days behind it. A pattern is only claimed when it is clearer than chance and is not just both sides drifting the same way, and it is never called a cause.
 - **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
 - **Routine changes**: a before-and-after preview, saved to Hevy as a new routine. Nothing existing is edited.
 - **Hevy's look**: the same page structure, colours, charts, record lists, set tables and routine editor as the Hevy app, in light and dark, on phones and on both screens of an iPhone Duo.
