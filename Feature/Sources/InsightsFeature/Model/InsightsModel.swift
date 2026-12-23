@@ -123,7 +123,7 @@ public final class InsightsModel {
                 defaults.set(DistanceUnit(hevy: info.distanceUnit).rawValue, forKey: Keys.distanceUnit)
             }
         } catch HevyAPIError.unauthorized, OAuthError.reauthenticationRequired {
-            syncError = "Your Hevy sign-in has expired. Disconnect and connect again."
+            syncError = "Hevy no longer accepts this connection. Disconnect and connect again."
         } catch HevyAPIError.rateLimited {
             syncError = "Hevy is limiting requests right now. Try again in a few minutes."
         } catch {
@@ -182,6 +182,13 @@ public final class InsightsModel {
         await reload()
     }
 
+    func connectHevy(apiKey: String) async {
+        await hevy.connect(apiKey: apiKey)
+        guard isSignedIn else { return }
+        plannedRoutineID = nil
+        await reload()
+    }
+
     /// Signs out and deletes every piece of Hevy data kept on this device.
     func disconnectHevy() async {
         await hevy.disconnect()
@@ -221,7 +228,7 @@ public final class InsightsModel {
         } catch HevyAPIError.routineLimitExceeded {
             return .failed("Your Hevy plan has reached its routine limit. Delete a routine in Hevy or upgrade, then try again.")
         } catch HevyAPIError.unauthorized, OAuthError.reauthenticationRequired {
-            return .failed("Your Hevy sign-in has expired. Disconnect and connect again.")
+            return .failed("Hevy no longer accepts this connection. Disconnect and connect again.")
         } catch {
             return .failed("Hevy did not accept the routine. Nothing was changed. Try again.")
         }

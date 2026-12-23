@@ -19,7 +19,7 @@ public protocol AccessTokenProvider: Sendable {
     func refreshedAccessToken(replacing rejected: String) async throws -> String
 }
 
-/// A client for the Hevy public API, authenticated with an OAuth bearer token.
+/// A client for the Hevy public API, authenticated with an OAuth bearer token or a personal API key.
 public struct HevyClient: Sendable {
     /// Largest page size for workouts, routines, folders and events.
     public static let maxPageSize = 10
@@ -28,7 +28,12 @@ public struct HevyClient: Sendable {
 
     private let baseURL: URL
     private let transport: any HTTPTransport
-    private let tokens: any AccessTokenProvider
+    private let credentials: Credentials
+
+    private enum Credentials {
+        case oauth(any AccessTokenProvider)
+        case apiKey(String)
+    }
 
     public init(
         baseURL: URL = URL(string: "https://api.hevyapp.com")!,
@@ -37,7 +42,19 @@ public struct HevyClient: Sendable {
     ) {
         self.baseURL = baseURL
         self.transport = transport
-        self.tokens = tokens
+        credentials = .oauth(tokens)
+    }
+
+    /// A client for the owner of `apiKey`, the personal key Hevy Pro accounts can create. It acts
+    /// as that account, so it must come from the person and never ship in an app.
+    public init(
+        baseURL: URL = URL(string: "https://api.hevyapp.com")!,
+        transport: any HTTPTransport = URLSession.shared,
+        apiKey: String
+    ) {
+        self.baseURL = baseURL
+        self.transport = transport
+        credentials = .apiKey(apiKey)
     }
 
     // MARK: Workouts
@@ -182,14 +199,21 @@ public struct HevyClient: Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
 
-        var token = try await tokens.accessToken()
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        var response = try await transport.send(request)
-        if response.status == 401 {
-            // The token may have expired or been rotated elsewhere. Refresh once, then give up.
-            token = try await tokens.refreshedAccessToken(replacing: token)
+        var response: HTTPResponse
+        switch credentials {
+        case .apiKey(let key):
+            request.setValue(key, forHTTPHeaderField: "api-key")
+            response = try await transport.send(request)
+        case .oauth(let tokens):
+            var token = try await tokens.accessToken()
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             response = try await transport.send(request)
+            if response.status == 401 {
+                // The token may have expired or been rotated elsewhere. Refresh once, then give up.
+                token = try await tokens.refreshedAccessToken(replacing: token)
+                request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                response = try await transport.send(request)
+            }
         }
 
         switch response.status {

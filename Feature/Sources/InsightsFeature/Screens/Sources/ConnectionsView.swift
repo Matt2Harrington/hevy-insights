@@ -14,10 +14,11 @@ public struct InsightsConnectionsView: View {
             Page {
                 BalancedColumns {
                     HevySection(
-                        status: model.hevy.status, problem: model.hevy.lastError ?? model.syncError,
+                        status: model.hevy.status, methods: model.hevy.signInMethods, problem: model.hevy.lastError ?? model.syncError,
                         canDisconnect: model.hevy.canDisconnect, syncedAt: model.content?.syncedAt,
                         activity: model.activity,
                         connect: { Task { await model.connectHevy() } },
+                        connectWithKey: { key in Task { await model.connectHevy(apiKey: key) } },
                         sync: { Task { await model.reload() } },
                         disconnect: { Task { await model.disconnectHevy() } }
                     )
@@ -73,22 +74,25 @@ private struct SourceRow<Action: View>: View {
 
 private struct HevySection: View {
     let status: HevyAccountStatus
+    let methods: Set<HevySignInMethod>
     let problem: LocalizedStringResource?
     let canDisconnect: Bool
     let syncedAt: Date?
     let activity: InsightsModel.Activity
     let connect: () -> Void
+    let connectWithKey: (String) -> Void
     let sync: () -> Void
     let disconnect: () -> Void
 
     @State private var isConfirmingDisconnect = false
+    @State private var isEnteringKey = false
 
     var body: some View {
         PageSection {
             SourceRow(title: "Hevy", symbol: "dumbbell.fill", status: statusText, isOn: isSignedIn) {
                 switch status {
                 case .signedOut:
-                    Button("Connect", action: connect)
+                    Button("Connect", action: methods.contains(.hevy) ? connect : { isEnteringKey = true })
                         .buttonStyle(PrimaryButtonStyle(fillsWidth: false))
                 case .connecting:
                     ProgressView()
@@ -102,7 +106,11 @@ private struct HevySection: View {
             }
             Note("Reads your workouts, routines and exercises. Writes only a new routine, and only when you save one.")
             if status == .unavailable {
-                Note("This build has no Hevy app configured, so it can only show demo data. The README explains how to add one.")
+                Note("There is no way to connect an account here, so only demo data can be shown.")
+            }
+            if status == .signedOut, methods == [.hevy, .apiKey] {
+                Button("Use an API Key") { isEnteringKey = true }
+                    .buttonStyle(QuietButtonStyle())
             }
             if isSignedIn {
                 SyncStatus(syncedAt: syncedAt, activity: activity)
@@ -121,6 +129,9 @@ private struct HevySection: View {
                         }
                 }
             }
+        }
+        .sheet(isPresented: $isEnteringKey) {
+            APIKeySheet(status: status, problem: problem, connect: connectWithKey)
         }
     }
 

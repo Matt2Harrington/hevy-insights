@@ -73,6 +73,24 @@ import Testing
         #expect(await transport.requests.count == 2)
     }
 
+    @Test func sendsAnAPIKeyInItsOwnHeader() async throws {
+        let transport = FakeTransport { _, _ in json(#"{"workout_count": 42}"#) }
+        let client = HevyClient(transport: transport, apiKey: "key-1")
+
+        #expect(try await client.workoutCount() == 42)
+        let request = try #require(await transport.requests.first)
+        #expect(request.value(forHTTPHeaderField: "api-key") == "key-1")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test func aRejectedAPIKeyIsNotRetried() async throws {
+        let transport = FakeTransport { _, _ in json("", status: 401) }
+        let client = HevyClient(transport: transport, apiKey: "key-1")
+
+        await #expect(throws: HevyAPIError.unauthorized) { try await client.workoutCount() }
+        #expect(await transport.requests.count == 1)
+    }
+
     @Test func mapsRateLimitAndRoutineLimit() async throws {
         let limited = HevyClient(transport: FakeTransport { _, _ in json("", status: 429) }, tokens: StaticToken())
         await #expect(throws: HevyAPIError.rateLimited) { try await limited.workoutCount() }

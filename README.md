@@ -8,7 +8,7 @@ This is an independent project. It is not operated or endorsed by Hevy.
 
 What exists today:
 
-- **Hevy sign-in and sync**: "Connect with Hevy" (OAuth through the token broker, tokens in the Keychain), a full history fetch, then incremental syncs from the change feed. Disconnecting deletes the Hevy data kept on the device.
+- **Hevy sign-in and sync**: "Connect with Hevy" (OAuth through the token broker) or a personal API key pasted into the app, either kept in the Keychain. Then a full history fetch, then incremental syncs from the change feed. Disconnecting deletes the Hevy data kept on the device.
 - **Apple Health import**: sleep, heart rate variability and resting heart rate, plus logged food (calories, protein, carbs, fat) and body weight, read on the device and never sent anywhere.
 - **Nutrition**: the last 7 days of eating against your own 4 weeks before, protein per kg of body weight, and the macro split. Food comes from whichever meal-logging app writes to Apple Health; Hevy's API has no nutrition data.
 - **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
@@ -21,7 +21,7 @@ What exists today:
 
 Not built yet: the remaining plateau checks (recovery, fatigue, exercise order, body weight), the follow-up report on a change, and a widget.
 
-Not yet exercised against a real account: sign-in, sync and saving a routine need a Hevy OAuth app, which this repository does not contain. They are covered by unit tests against the published API schema.
+Connecting with an API key and syncing have been used with a real account. "Connect with Hevy" and saving a routine have not yet; they are covered by unit tests against the published API schema.
 
 ## Principles
 
@@ -73,7 +73,7 @@ InsightsView(model: model)
 
 Every colour and size is in `Design/Theme.swift` and `Design/Appearance.swift`. The light colours were sampled from Hevy's published screenshots. No dark ones were found, so the dark colours are chosen to go with them.
 
-The container app uses `OAuthHevyAccount` from `HevyConnect` and `AppleHealthSource` from `HealthImport`. An app that already has a Hevy session, such as Hevy itself, would link `InsightsFeature` alone, wrap its session in a `HevyAccount` whose `canDisconnect` is false, and leave both adapters and the token broker out.
+The container app uses `ConnectedHevyAccount` from `HevyConnect` and `AppleHealthSource` from `HealthImport`. An app that already has a Hevy session, such as Hevy itself, would link `InsightsFeature` alone, wrap its session in a `HevyAccount` whose `canDisconnect` is false, and leave both adapters and the token broker out.
 
 Medals may not match Hevy's own one for one: the first time an exercise is done sets the mark to beat and earns nothing here, a session earns each record once, and how Hevy treats either is not documented.
 
@@ -93,7 +93,13 @@ Apple Health needs the HealthKit capability, which is already in `App/Config/Hev
 
 ## Connect to Hevy
 
-Hevy's token endpoint requires a client secret, which cannot ship in an app. The token broker holds it.
+### With your own API key
+
+The quickest way to use your own account, with nothing to set up. It needs Hevy Pro. Create a key at <https://developers.hevy.com/api-key>, then in the app open Sources, tap Connect next to Hevy and paste it. The key is checked with Hevy, kept in the device's Keychain, and deleted when you disconnect.
+
+### With "Connect with Hevy"
+
+For everyone else, including free accounts. Hevy's token endpoint requires a client secret, which cannot ship in an app. The token broker holds it.
 
 1. Create an OAuth app at <https://developers.hevy.com/apps> with the scopes `read-workout`, `modify-routine`, `read-exercise` and `read-profile`, and no others. `modify-routine` already covers reading routines. Body measurements are not requested from Hevy: body weight comes from Apple Health and stays on the device.
 2. Deploy the broker and give it the credentials:

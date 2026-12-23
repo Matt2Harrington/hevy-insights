@@ -34,8 +34,8 @@ struct HevyInsightsApp: App {
 
 @MainActor
 private final class Host {
-    /// Nil configuration (no Hevy app in this build) leaves sign-in unavailable and the feature in demo mode.
-    let hevy = OAuthHevyAccount(configuration: .fromInfoPlist())
+    /// Nil configuration (no Hevy app in this build) leaves a personal API key as the only way to connect.
+    let hevy = ConnectedHevyAccount(configuration: .fromInfoPlist())
     let health = AppleHealthSource()
     let model: InsightsModel
 
