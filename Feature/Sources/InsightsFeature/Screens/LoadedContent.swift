@@ -65,17 +65,13 @@ struct DemoToolbarItem: ToolbarContent {
     }
 }
 
-/// A toolbar item drawn as it is, without the glass the system puts behind bar items from iOS 26.
+/// A toolbar item drawn as it is, without the glass the system puts behind bar items.
 struct PlainToolbarItem<Content: View>: ToolbarContent {
     let placement: ToolbarItemPlacement
     @ViewBuilder let content: Content
 
     var body: some ToolbarContent {
-        if #available(iOS 26, *) {
-            ToolbarItem(placement: placement) { content }
-                .sharedBackgroundVisibility(.hidden)
-        } else {
-            ToolbarItem(placement: placement) { content }
-        }
+        ToolbarItem(placement: placement) { content }
+            .sharedBackgroundVisibility(.hidden)
     }
 }

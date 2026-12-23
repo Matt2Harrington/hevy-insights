@@ -50,7 +50,7 @@ struct LiftDetailView: View {
                 LiftHistorySections(name: lift.name, log: lift.log)
             }
         }
-        .floatingTopBar {
+        .safeAreaBar(edge: .top, spacing: 0) {
             FloatingTabs(options: Self.tabs, selection: $tab)
         }
         .navigationTitle(lift.name)

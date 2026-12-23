@@ -31,7 +31,7 @@ public struct InsightsView: View {
             }
         }
         .tint(Theme.accent)
-        .quietTabBar()
+        .tabBarMinimizeBehavior(.onScrollDown)
         .task { await model.start() }
     }
 }

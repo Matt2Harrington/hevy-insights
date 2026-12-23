@@ -87,7 +87,7 @@ swift test --package-path Core
 
 ## Run the app
 
-Open `App/HevyInsights.xcodeproj` and run the `HevyInsights` scheme on an iPhone simulator. With no configuration it runs on demo data.
+Open `App/HevyInsights.xcodeproj` and run the `HevyInsights` scheme on an iPhone simulator with iOS 26 or later. With no configuration it runs on demo data.
 
 Apple Health needs the HealthKit capability, which is already in `App/Config/HevyInsights.entitlements`. A simulator has no health data unless you add some in its Health app.
 

@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 // The Insights feature as it would be added to an app: one UI module plus two optional
@@ -6,7 +6,7 @@ import PackageDescription
 // `InsightsFeature` alone and supplies both through the protocols in Hosting.swift.
 let package = Package(
     name: "InsightsFeature",
-    platforms: [.iOS(.v18)],
+    platforms: [.iOS(.v26)],
     products: [
         .library(name: "InsightsFeature", targets: ["InsightsFeature"]),
         .library(name: "HevyConnect", targets: ["HevyConnect"]),

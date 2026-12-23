@@ -78,7 +78,7 @@ struct FloatingTabs<Value: Hashable>: View {
             }
         }
         .padding(4)
-        .floatingGlass()
+        .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, Theme.margin)
         .padding(.vertical, 6)
         .sensoryFeedback(.selection, trigger: selection)

@@ -36,7 +36,7 @@ extension View {
             .foregroundStyle(Theme.ink)
             .tint(Theme.accent)
             .scrollContentBackground(.hidden)
-            .softScrollEdges()
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .background { Backdrop(glow: glow).ignoresSafeArea() }
     }
 }
