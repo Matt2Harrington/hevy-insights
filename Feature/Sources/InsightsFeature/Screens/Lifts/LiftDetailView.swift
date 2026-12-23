@@ -50,8 +50,8 @@ struct LiftDetailView: View {
                 LiftHistorySections(name: lift.name, log: lift.log)
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            UnderlineTabs(options: Self.tabs, selection: $tab)
+        .floatingTopBar {
+            FloatingTabs(options: Self.tabs, selection: $tab)
         }
         .navigationTitle(lift.name)
         .navigationBarTitleDisplayMode(.inline)

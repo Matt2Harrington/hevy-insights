@@ -132,7 +132,7 @@ struct StatChange: Equatable {
     let tint: Color
 }
 
-/// An outlined tile: a name, a bold value, and how far it moved.
+/// A tinted tile: a name, a bold value, and how far it moved.
 struct StatTile: View {
     let title: LocalizedStringResource
     let value: String
@@ -169,9 +169,7 @@ struct StatTile: View {
         .padding(14)
         // Fills its grid cell, so tiles in a row end up the same height.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.hairline)
-        }
+        .background(Theme.fill, in: .rect(cornerRadius: Theme.corner))
     }
 }
 
@@ -263,7 +261,7 @@ struct DayStrip: View {
                 }
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity)
-                .background(Theme.fill, in: .rect(cornerRadius: 6))
+                .background(Theme.fill, in: .rect(cornerRadius: Theme.corner))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(day.date, format: .dateTime.weekday(.wide).day().month()))
                 .accessibilityValue(day.isMarked ? Text("Trained") : Text("No workout"))
@@ -325,11 +323,15 @@ struct SetTable: View {
                 }
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 13)
-                .background(row.id.isMultiple(of: 2) ? Theme.page : Theme.fill)
+                .background {
+                    RoundedRectangle(cornerRadius: Theme.corner)
+                        .fill(row.id.isMultiple(of: 2) ? .clear : Theme.fill)
+                        .padding(.horizontal, 6)
+                }
                 .accessibilityElement(children: .combine)
             }
         }
-        // Tinted rows run to both edges of the section.
+        // The tint of a row reaches a little past the text of the section on both sides.
         .padding(.horizontal, -Theme.margin)
     }
 }

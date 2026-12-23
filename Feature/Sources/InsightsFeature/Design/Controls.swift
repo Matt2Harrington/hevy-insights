@@ -42,11 +42,11 @@ struct ChipPicker<Value: Hashable>: View {
     }
 }
 
-/// Equal-width tabs across the top of a screen, with a blue line under the open one.
-struct UnderlineTabs<Value: Hashable>: View {
+/// Equal-width tabs in a pill that floats over the page, with the open one filled in blue.
+struct FloatingTabs<Value: Hashable>: View {
     let options: [Option<Value>]
     @Binding var selection: Value
-    @Namespace private var underline
+    @Namespace private var pill
 
     var body: some View {
         HStack(spacing: 0) {
@@ -56,28 +56,31 @@ struct UnderlineTabs<Value: Hashable>: View {
                     selection = option.value
                 } label: {
                     Text(option.title)
-                        .text(.body)
-                        .foregroundStyle(isSelected ? Theme.accent : Theme.label)
+                        .text(.detail)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .foregroundStyle(isSelected ? Color.white : Theme.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 9)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .overlay(alignment: .bottom) {
+                        .background {
                             if isSelected {
-                                Theme.accent
-                                    .frame(height: 2)
-                                    .matchedGeometryEffect(id: "underline", in: underline)
+                                Capsule()
+                                    .fill(Theme.accent)
+                                    .matchedGeometryEffect(id: "pill", in: pill)
                             }
                         }
-                        .contentShape(.rect)
+                        .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1) }
-        // Covers up to the top of the window too, so nothing scrolls past above the tabs.
-        .background(Theme.page, ignoresSafeAreaEdges: [.horizontal, .top])
+        .padding(4)
+        .floatingGlass()
+        .padding(.horizontal, Theme.margin)
+        .padding(.vertical, 6)
         .sensoryFeedback(.selection, trigger: selection)
         .animation(.snappy(duration: 0.25), value: selection)
     }
@@ -115,7 +118,7 @@ struct OptionButton<Value: Hashable>: View {
     }
 }
 
-/// A short sheet: a title, and a white group of rows with a tick on the current one.
+/// A short sheet: a title, and a row for each choice with a tick on the current one.
 private struct OptionSheet<Value: Hashable>: View {
     let title: LocalizedStringResource
     let options: [Option<Value>]
@@ -140,11 +143,10 @@ private struct OptionSheet<Value: Hashable>: View {
                         }
                         if option.id != options.last?.id {
                             Theme.hairline.frame(height: 1)
+                                .padding(.horizontal, Theme.margin)
                         }
                     }
                 }
-                .background(Theme.page, in: .rect(cornerRadius: Theme.corner))
-                .padding(.horizontal, Theme.margin)
                 .padding(.bottom, 24)
             }
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
@@ -156,7 +158,6 @@ private struct OptionSheet<Value: Hashable>: View {
         .foregroundStyle(Theme.ink)
         .presentationDetents([.height(min(height, 460))])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Theme.fill)
     }
 }
 

@@ -27,7 +27,7 @@ struct PlanSection: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.top, 14)
-                .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.hairline) }
+                .background(Theme.fill, in: .rect(cornerRadius: Theme.corner))
                 if !wasPicked {
                     Note("A suggestion: the routine you have gone longest without. Hevy has no schedule to read, so change it if you are doing something else.")
                 }

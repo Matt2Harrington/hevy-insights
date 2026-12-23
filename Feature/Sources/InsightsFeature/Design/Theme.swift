@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 
 /// Colours and measures, sampled from the Hevy app's own screenshots: a white page, one blue,
-/// near-black navy text, pale grey labels, and grey bands that divide one section from the next.
+/// near-black navy text and pale grey labels. Where Hevy divides sections with grey bands, this
+/// leaves space, so a screen reads as one surface under a glow that starts behind the clock.
 ///
 /// Hevy's blue and grey are light for small text, so both darken when the person has asked the
 /// system for more contrast. Green and amber are kept for status, always next to an icon or an
@@ -12,10 +13,13 @@ enum Theme {
     static let accent = Color(light: 0x008CFF, dark: 0x1A96FF, lightContrast: 0x0062C4, darkContrast: 0x6BBBFF)
 
     static let page = Color(light: 0xFFFFFF, dark: 0x000000)
-    /// The band between sections, unselected chips, striped table rows and quiet buttons.
-    static let fill = Color(light: 0xF2F4F7, dark: 0x1C1C1E)
-    /// Row separators, tile borders and gridlines.
-    static let hairline = Color(light: 0xE9EBEE, dark: 0x2C2C2E, lightContrast: 0xB4B9BF, darkContrast: 0x636366)
+    /// The colour the top of a page starts from before it fades into `page`.
+    static let glow = Color(light: 0xDAEBFF, dark: 0x0B2645)
+    /// Tiles, unselected chips, striped table rows and quiet buttons. Clear enough for the glow to
+    /// show through, like every other surface.
+    static let fill = Color.ink(light: 0.05, dark: 0.11)
+    /// Row separators and gridlines.
+    static let hairline = Color.ink(light: 0.09, dark: 0.17, lightContrast: 0.3, darkContrast: 0.39)
 
     static let ink = Color(light: 0x0B1526, dark: 0xFFFFFF)
     /// Section labels, captions and descriptions.
@@ -24,7 +28,7 @@ enum Theme {
     /// Bars that give context to the one that matters.
     static let barMuted = Color(light: 0xDCDFE3, dark: 0x3A3A3C, lightContrast: 0x9BA1A8, darkContrast: 0x7C7C80)
     /// A wash behind the plot: the usual range, or the weeks being judged.
-    static let wash = Color(light: 0x0B1526, dark: 0xFFFFFF).opacity(0.06)
+    static let wash = Color.ink(light: 0.06, dark: 0.06)
 
     static let good = Color(light: 0x4FA82B, dark: 0x6CC640, lightContrast: 0x2F7212)
     static let warning = Color(light: 0xEEA802, dark: 0xF8B827, lightContrast: 0x9A6500)
@@ -34,9 +38,9 @@ enum Theme {
 
     /// Space between the edge of the window and content.
     static let margin: CGFloat = 16
-    /// Height of the grey band between two sections, and the gap between two columns of them.
-    static let band: CGFloat = 12
-    static let corner: CGFloat = 8
+    /// Space between two sections, on top of their own padding, and between two columns of them.
+    static let gap: CGFloat = 12
+    static let corner: CGFloat = 12
 }
 
 extension Color {
@@ -48,6 +52,20 @@ extension Color {
             let ordinary = isDark ? dark : light
             guard traits.accessibilityContrast == .high else { return UIColor(rgb: ordinary) }
             return UIColor(rgb: (isDark ? darkContrast : lightContrast) ?? ordinary)
+        })
+    }
+
+    /// The text colour at a strength for each appearance, for surfaces that let what is behind
+    /// them show. The contrast values work as above.
+    fileprivate static func ink(
+        light: CGFloat, dark: CGFloat, lightContrast: CGFloat? = nil, darkContrast: CGFloat? = nil
+    ) -> Color {
+        Color(uiColor: UIColor { traits in
+            let isDark = traits.userInterfaceStyle == .dark
+            let ordinary = isDark ? dark : light
+            let strong = (isDark ? darkContrast : lightContrast) ?? ordinary
+            return UIColor(rgb: isDark ? 0xFFFFFF : 0x0B1526)
+                .withAlphaComponent(traits.accessibilityContrast == .high ? strong : ordinary)
         })
     }
 }

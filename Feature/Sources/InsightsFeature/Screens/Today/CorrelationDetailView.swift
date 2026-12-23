@@ -122,7 +122,7 @@ private struct GroupTile: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.hairline) }
+        .background(Theme.fill, in: .rect(cornerRadius: Theme.corner))
         .accessibilityElement(children: .combine)
     }
 }

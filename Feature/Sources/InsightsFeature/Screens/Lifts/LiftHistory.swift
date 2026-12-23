@@ -8,7 +8,7 @@ struct LiftHistorySections: View {
 
     var body: some View {
         // Lazy, because a long history can run to hundreds of sessions.
-        LazyVStack(spacing: Theme.band) {
+        LazyVStack(spacing: Theme.gap) {
             ForEach(log) { session in
                 SessionSection(name: name, session: session)
             }

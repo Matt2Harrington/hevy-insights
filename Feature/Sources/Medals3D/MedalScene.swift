@@ -42,10 +42,15 @@ enum MedalScene {
     /// - Parameter height: How much of the scene, in medal radii doubled, fits top to bottom.
     static func camera(showing height: Float, centeredAt y: Float) -> PerspectiveCamera {
         let camera = PerspectiveCamera()
-        // A long lens, so the rim does not bulge.
-        let angle: Float = 24
-        camera.camera.fieldOfViewInDegrees = angle
-        camera.position = [0, y, height / 2 / tan(angle / 2 * .pi / 180)]
+        camera.camera.fieldOfViewInDegrees = lensAngle
+        aim(camera, showing: height, centeredAt: y)
         return camera
     }
+
+    static func aim(_ camera: PerspectiveCamera, showing height: Float, centeredAt y: Float) {
+        camera.position = [0, y, height / 2 / tan(lensAngle / 2 * .pi / 180)]
+    }
+
+    /// A long lens, so the rim does not bulge.
+    private static let lensAngle: Float = 24
 }

@@ -10,19 +10,18 @@ struct MedalDetailView: View {
     let line: [Medal]
     let isDemo: Bool
 
+    private static let showcaseHeight: CGFloat = 420
+
     var body: some View {
-        Page {
-            MedalShowcase(medal: medal, height: 420)
-                .padding(.bottom, -Theme.band)
+        Page(glow: medal.mark.standing.glow) {
+            MedalShowcase(medal: medal, height: Self.showcaseHeight)
             BalancedColumns {
-                MedalFactsSection(medal: medal)
+                MedalFactsSection(medal: medal, isDemo: isDemo)
                 RecordGrowthSection(medal: medal, line: line)
             }
         }
-        .navigationTitle(MedalPresentation.shortName(medal.exercise))
-        .navigationBarTitleDisplayMode(.inline)
+        .title(Text(MedalPresentation.shortName(medal.exercise)), after: Self.showcaseHeight)
         .toolbar {
-            DemoToolbarItem(isDemo: isDemo)
             ToolbarItem(placement: .topBarTrailing) { MedalShareButton(medal: medal, isDemo: isDemo) }
         }
     }
@@ -30,13 +29,19 @@ struct MedalDetailView: View {
 
 private struct MedalFactsSection: View {
     let medal: Medal
+    let isDemo: Bool
 
     var body: some View {
         let shown = MedalPresentation(medal)
         PageSection(spacing: 4) {
-            Text(medal.exercise)
-                .text(.title)
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(medal.exercise)
+                    .text(.title)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                // Not in the bar as elsewhere, where it would sit on the ribbon.
+                if isDemo { DemoBadge() }
+            }
             Text(shown.standing)
                 .text(.detail)
                 .foregroundStyle(Theme.label)

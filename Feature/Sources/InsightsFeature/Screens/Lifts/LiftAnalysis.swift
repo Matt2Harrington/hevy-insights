@@ -40,7 +40,7 @@ struct LiftFindingsSection: View {
                 LikelyFinding(finding: FindingPresentation(report.finding), change: report.change, preview: preview)
             }
             if !other.isEmpty {
-                SectionLabel(title: "Also checked")
+                SectionLabel(title: "Also checked", role: .heading)
                     .padding(.top, 4)
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(other) { finding in
@@ -88,7 +88,7 @@ private struct LikelyFinding: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay { RoundedRectangle(cornerRadius: Theme.corner).strokeBorder(Theme.hairline) }
+        .background(Theme.fill, in: .rect(cornerRadius: Theme.corner))
     }
 }
 

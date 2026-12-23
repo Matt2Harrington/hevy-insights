@@ -13,7 +13,7 @@ public struct InsightsMedalsView: View {
 
     public var body: some View {
         NavigationStack {
-            LoadedContent(model: model, emptyTitle: "No medals yet") { content in
+            LoadedContent(model: model, emptyTitle: "No medals yet", glow: RecordMark.Standing.current.glow) { content in
                 if let latest = content.medals.first {
                     BalancedColumns {
                         LatestMedalSection(medal: latest)
@@ -26,8 +26,7 @@ public struct InsightsMedalsView: View {
                     }
                 }
             }
-            .navigationTitle("Medals")
-            .navigationBarTitleDisplayMode(.inline)
+            .title(Text("Medals"), after: model.content?.medals.isEmpty == false ? MedalShowcase.usualHeight : nil)
             .navigationDestination(for: Medal.ID.self) { id in
                 if let content = model.content, let medal = content.medals.first(where: { $0.id == id }) {
                     MedalDetailView(medal: medal, line: content.medals.line(of: medal), isDemo: content.isDemo)
@@ -44,7 +43,7 @@ extension [Medal] {
     }
 }
 
-/// The dark inside of the case, behind a live medal in light and dark mode alike.
+/// The dark inside of the case, behind the medal on a shared card in light and dark mode alike.
 struct CaseLining: View {
     var body: some View {
         GeometryReader { proxy in
@@ -57,19 +56,43 @@ struct CaseLining: View {
     }
 }
 
-/// A live medal on the lining, across the full width of its section.
+/// A live medal in a pool of light, hanging from the top of the window. Belongs at the top of a
+/// page: its ribbon carries on behind the bars and fades out before the clock.
 struct MedalShowcase: View {
+    static let usualHeight: CGFloat = 380
+
     let medal: Medal
-    var height: CGFloat = 380
+    var height = Self.usualHeight
+
+    @Environment(\.pageTopInset) private var headroom
 
     var body: some View {
         let shown = MedalPresentation(medal)
-        MedalStage(design: shown.design, label: shown.spoken, backLabel: shown.spokenBack, turnOverLabel: Text("Turn over"))
-            // A different medal is a different stage, not the same one with new lettering.
-            .id(shown.design)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
-            .background { CaseLining().ignoresSafeArea(edges: .horizontal) }
+        MedalStage(
+            design: shown.design, headroom: headroom,
+            label: shown.spoken, backLabel: shown.spokenBack, turnOverLabel: Text("Turn over")
+        )
+        // A different medal is a different stage, not the same one with new lettering.
+        .id(shown.design)
+        .frame(maxWidth: .infinity)
+        .frame(height: height + headroom)
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(gradient: .fading(.black), startPoint: .bottom, endPoint: UnitPoint(x: 0.5, y: 0.2))
+                    .frame(height: headroom)
+                Color.black
+            }
+        }
+        .padding(.top, -headroom)
+        .background {
+            // Far wider than the medal, and faded to nothing long before its own edge.
+            RadialGradient(
+                gradient: .fading(medal.mark.standing.glow), center: .center, startRadius: 0, endRadius: height * 0.8
+            )
+            .frame(width: height * 1.6, height: height * 1.6)
+            .offset(y: height * 0.12)
+            .accessibilityHidden(true)
+        }
     }
 }
 
@@ -81,24 +104,23 @@ private struct LatestMedalSection: View {
         VStack(spacing: 0) {
             MedalShowcase(medal: medal)
             NavigationLink(value: medal.id) {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Latest medal")
-                            .text(.caption)
-                            .foregroundStyle(Theme.label)
+                VStack(spacing: 4) {
+                    Text("Latest medal")
+                        .text(.caption)
+                        .foregroundStyle(Theme.label)
+                    HStack(spacing: 6) {
                         Text(medal.exercise)
-                            .text(.heading)
-                            .foregroundStyle(Theme.accent)
-                        Text("\(String(localized: medal.mark.kind.name)), \(Format.day(medal.mark.date))")
-                            .text(.detail)
-                            .foregroundStyle(Theme.label)
+                            .text(.title)
+                        RowChevron()
                     }
-                    .multilineTextAlignment(.leading)
-                    Spacer(minLength: 8)
-                    Text(shown.value)
-                        .text(.heading)
-                    RowChevron()
+                    Text("\(String(localized: medal.mark.kind.name)), \(shown.value)")
+                        .text(.body)
+                    Text(Format.day(medal.mark.date))
+                        .text(.detail)
+                        .foregroundStyle(Theme.label)
                 }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.margin)
                 .padding(.vertical, 16)
                 .contentShape(.rect)
@@ -106,6 +128,5 @@ private struct LatestMedalSection: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
         }
-        .background(Theme.page, ignoresSafeAreaEdges: .horizontal)
     }
 }

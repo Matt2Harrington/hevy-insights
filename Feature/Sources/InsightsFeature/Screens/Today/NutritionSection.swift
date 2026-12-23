@@ -90,7 +90,7 @@ private struct MacroSplit: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionLabel(title: "Macro split")
+            SectionLabel(title: "Macro split", role: .heading)
             if let split = summary.split {
                 let largest = max(split.protein, split.carbs, split.fat)
                 bar(.protein, share: split.protein, largest: largest)

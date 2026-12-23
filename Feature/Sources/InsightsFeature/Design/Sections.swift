@@ -1,46 +1,72 @@
 import SwiftUI
 
-// The structure every screen shares: a scrolling page of white sections with grey between them.
+// The structure every screen shares: one scrolling surface with sections set apart by space.
 
-/// A scrolling page. The grey shows through wherever sections leave a gap, which is what draws
-/// the bands between them, in one column or two.
+/// A scrolling page. Its glow runs up behind the navigation bar and the clock, and content
+/// scrolls away under both.
 struct Page<Content: View>: View {
+    var glow = Theme.glow
     @ViewBuilder let content: Content
+
+    @State private var topInset: CGFloat = 0
 
     var body: some View {
         ScrollView {
-            VStack(spacing: Theme.band) {
+            VStack(spacing: Theme.gap) {
                 content
                 Disclaimer()
             }
-            .background(Theme.fill, ignoresSafeAreaEdges: .horizontal)
         }
-        // White above and grey below, so a short page ends in grey all the way down and pulling
-        // any page past its top shows white.
-        .background {
-            VStack(spacing: 0) {
-                Theme.page
-                Theme.fill
-            }
-            .ignoresSafeArea()
-        }
-        .pageStyle()
+        .onGeometryChange(for: CGFloat.self, of: \.safeAreaInsets.top) { topInset = $0 }
+        .environment(\.pageTopInset, topInset)
+        .pageStyle(glow: glow)
     }
 }
 
+extension EnvironmentValues {
+    /// How far the top of the window is above the start of a page's content, for something at the
+    /// top of a page that carries on behind the bars.
+    @Entry var pageTopInset: CGFloat = 0
+}
+
 extension View {
-    /// The page colour and the text and control colours every screen starts from.
-    func pageStyle() -> some View {
+    /// The backdrop and the text and control colours every screen starts from.
+    func pageStyle(glow: Color = Theme.glow) -> some View {
         self
             .foregroundStyle(Theme.ink)
             .tint(Theme.accent)
             .scrollContentBackground(.hidden)
-            .background(Theme.page.ignoresSafeArea())
+            .softScrollEdges()
+            .background { Backdrop(glow: glow).ignoresSafeArea() }
     }
 }
 
-/// One white section: a grey label naming it, an optional explanation behind a question mark,
-/// and its content.
+/// The page colour with a glow at the top. Stays still while content scrolls over it.
+private struct Backdrop: View {
+    let glow: Color
+
+    var body: some View {
+        Theme.page
+            .overlay(alignment: .top) {
+                LinearGradient(gradient: .fading(glow), startPoint: .top, endPoint: .bottom)
+                    .frame(height: 460)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+extension Gradient {
+    /// From `color` to nothing, easing at both ends so that no edge shows where it stops.
+    static func fading(_ color: Color) -> Gradient {
+        let steps = 10
+        return Gradient(stops: (0...steps).map { step in
+            let x = Double(step) / Double(steps)
+            return Stop(color: color.opacity(1 - x * x * (3 - 2 * x)), location: x)
+        })
+    }
+}
+
+/// One section: its name, an optional explanation behind a question mark, and its content.
 struct PageSection<Content: View>: View {
     var title: LocalizedStringResource?
     var symbol: String?
@@ -56,17 +82,18 @@ struct PageSection<Content: View>: View {
             content
         }
         .padding(.horizontal, Theme.margin)
-        .padding(.vertical, 18)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.page, ignoresSafeAreaEdges: .horizontal)
     }
 }
 
-/// The grey name over a group of rows: "Personal Records".
+/// The name over a section: "Personal Records".
 struct SectionLabel: View {
     let title: LocalizedStringResource
     var symbol: String?
     var help: LocalizedStringResource?
+    /// Smaller for a group inside a section.
+    var role = TextRole.title
 
     var body: some View {
         HStack(spacing: 6) {
@@ -76,14 +103,13 @@ struct SectionLabel: View {
                     .accessibilityHidden(true)
             }
             Text(title)
-                .foregroundStyle(Theme.label)
                 .accessibilityAddTraits(.isHeader)
             if let help {
                 Spacer(minLength: 8)
                 HelpButton(text: help)
             }
         }
-        .text(.body)
+        .text(role)
     }
 }
 
@@ -100,7 +126,7 @@ struct HelpButton: View {
                 .font(.caption2.bold())
                 .foregroundStyle(Theme.label)
                 .frame(width: 20, height: 20)
-                .background(Theme.hairline, in: .circle)
+                .background(Theme.fill, in: .circle)
                 .padding(8)
                 .contentShape(.rect)
         }
@@ -132,7 +158,7 @@ struct Disclaimer: View {
     }
 }
 
-/// Marks the numbers on screen as made up. Sits in the toolbar.
+/// Marks the numbers on screen as made up.
 struct DemoBadge: View {
     var body: some View {
         Text("Demo data")

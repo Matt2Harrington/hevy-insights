@@ -57,7 +57,7 @@ private struct LiftList: View {
                     title: "Main lifts",
                     help: "The lifts you train most: at least 3 sessions in the last 12 weeks. Stalled ones come first."
                 )
-                .listRowBackground(Theme.page)
+                .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 16, leading: Theme.margin, bottom: 4, trailing: Theme.margin))
                 .selectionDisabled()
@@ -69,7 +69,12 @@ private struct LiftList: View {
                         trend: lift.trend,
                         isSelected: lift.id == selection
                     )
-                    .listRowBackground(lift.id == selection ? Theme.fill : Theme.page)
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: Theme.corner)
+                            .fill(lift.id == selection ? Theme.fill : .clear)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                    )
                     .listRowSeparatorTint(Theme.hairline)
                     // Separators span the row's content, from the badge to the chevron.
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }

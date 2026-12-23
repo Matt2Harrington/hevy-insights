@@ -10,7 +10,7 @@ struct BalancedColumns: Layout {
     var minimumColumnWidth: CGFloat = 320
     var maximumColumns = 2
     /// Space between columns, and between one panel and the next below it.
-    var spacing: CGFloat = Theme.band
+    var spacing: CGFloat = Theme.gap
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? minimumColumnWidth

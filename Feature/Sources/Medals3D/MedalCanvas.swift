@@ -9,6 +9,7 @@ import SwiftUI
 /// first frame on a pushed screen. It also draws nothing while the medal is scrolled away.
 struct MedalCanvas: UIViewRepresentable {
     let design: MedalDesign
+    let headroom: CGFloat
     let spin: MedalSpin
     /// Called once, when the medal is on screen.
     let onFirstFrame: @MainActor () -> Void
@@ -17,7 +18,9 @@ struct MedalCanvas: UIViewRepresentable {
         MedalCanvasView(design: design, spin: spin, onFirstFrame: onFirstFrame)
     }
 
-    func updateUIView(_ view: MedalCanvasView, context: Context) {}
+    func updateUIView(_ view: MedalCanvasView, context: Context) {
+        view.headroom = headroom
+    }
 
     static func dismantleUIView(_ view: MedalCanvasView, coordinator: ()) {
         view.stop()
@@ -30,6 +33,12 @@ final class MedalCanvasView: UIView {
     private struct Scene {
         let renderer: RealityRenderer
         let medal: Entity
+        let camera: PerspectiveCamera
+    }
+
+    /// How much of the height, from the top, is there only for the ribbon to carry on into.
+    var headroom: CGFloat = 0 {
+        didSet { if headroom != oldValue { aim() } }
     }
 
     private let design: MedalDesign
@@ -59,6 +68,7 @@ final class MedalCanvasView: UIView {
         striking = Task { [weak self] in
             guard let scene = try? await Self.scene(design), !Task.isCancelled else { return }
             self?.scene = scene
+            self?.aim()
         }
     }
 
@@ -72,7 +82,17 @@ final class MedalCanvasView: UIView {
         hanger.addChild(try await MedalMint.ribbon(design.finish))
         for light in await MedalScene.light(hanger) { hanger.addChild(light) }
         let camera = MedalScene.camera(showing: MedalScene.stageHeight, centeredAt: MedalScene.stageCenter)
-        return Scene(renderer: try MedalScene.renderer(of: hanger, camera: camera), medal: medal)
+        return Scene(renderer: try MedalScene.renderer(of: hanger, camera: camera), medal: medal, camera: camera)
+    }
+
+    /// Fits the medal into the height below the headroom.
+    private func aim() {
+        let height = bounds.height - headroom
+        guard let scene, height > 0 else { return }
+        let extra = MedalScene.stageHeight * Float(headroom / height)
+        MedalScene.aim(
+            scene.camera, showing: MedalScene.stageHeight + extra, centeredAt: MedalScene.stageCenter + extra / 2
+        )
     }
 
     override func didMoveToWindow() {
@@ -86,6 +106,7 @@ final class MedalCanvasView: UIView {
         let scale = traitCollection.displayScale
         layer.contentsScale = scale
         layer.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        aim()
     }
 
     func stop() {

@@ -16,7 +16,7 @@ What exists today:
 - **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
 - **Medals**: every personal record you have ever set, as a 3D medal. Gold is still your record, silver was the best of its calendar year, bronze has been beaten. The open medal turns under a finger and leans as you tilt the phone; tap one for the workout that earned it, how the record has grown, and a picture to share. Hevy's API does not return its medals, so they are worked out from the workouts using Hevy's published list of record types.
 - **Routine changes**: a before-and-after preview, saved to Hevy as a new routine. Nothing existing is edited.
-- **Hevy's look**: the same page structure, colours, charts, record lists, set tables and routine editor as the Hevy app, in light and dark, on phones and on both screens of an iPhone Duo.
+- **Hevy's look, without the seams**: the same colours, charts, record lists, set tables and routine editor as the Hevy app, on one continuous page under a soft glow instead of divided by bars and grey bands. In light and dark, on phones and on both screens of an iPhone Duo.
 - **Demo mode**: a made-up account run through the same pipeline, shown whenever no account is connected.
 
 Not built yet: the remaining plateau checks (recovery, fatigue, exercise order, body weight), the follow-up report on a change, and a widget.

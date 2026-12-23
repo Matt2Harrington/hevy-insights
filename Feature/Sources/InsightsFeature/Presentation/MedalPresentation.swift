@@ -72,6 +72,15 @@ extension RecordKind {
 }
 
 extension RecordMark.Standing {
+    /// The light the metal throws on the page behind it.
+    var glow: Color {
+        switch self {
+        case .current: Color(light: 0xFFEFC9, dark: 0x3A2709)
+        case .bestOfYear: Color(light: 0xDFE5EE, dark: 0x262D3A)
+        case .beaten: Color(light: 0xF7DDCB, dark: 0x382012)
+        }
+    }
+
     var name: LocalizedStringResource {
         switch self {
         case .current: "Current record"

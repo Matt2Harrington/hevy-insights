@@ -26,9 +26,7 @@ struct MedalShelves: View {
         let shown = Shelf.first(limit, of: shelves)
         PageSection {
             HStack {
-                Text("Medal case")
-                    .foregroundStyle(Theme.label)
-                    .accessibilityAddTraits(.isHeader)
+                SectionLabel(title: "Medal case")
                 Spacer(minLength: 8)
                 OptionButton(title: "Exercise", options: exercises, selection: $exercise)
                     .lineLimit(1)

@@ -4,11 +4,12 @@ import SwiftUI
 struct LoadedContent<Sections: View>: View {
     let model: InsightsModel
     let emptyTitle: LocalizedStringResource
+    var glow = Theme.glow
     @ViewBuilder let sections: (InsightsContent) -> Sections
 
     var body: some View {
         if let content = model.content {
-            Page {
+            Page(glow: glow) {
                 if let problem = model.syncError, !content.isDemo {
                     PageSection {
                         StatusLabel(status: .caution, text: problem)
