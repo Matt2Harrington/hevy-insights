@@ -128,9 +128,15 @@ struct FindingPresentation: Identifiable {
         }
     }
 
+    /// True when the lift was trained often enough on average, and only a break makes frequency hold.
+    private static func hasOnlyALongGap(_ finding: Finding) -> Bool {
+        guard finding.verdict == .holds, case .frequency(_, let perWeek, _) = finding.evidence else { return false }
+        return perWeek > PlateauDiagnosis.Settings().lowFrequencyPerWeek
+    }
+
     static func title(_ finding: Finding) -> LocalizedStringResource {
         switch finding.kind {
-        case .frequency: "Trained once a week or less"
+        case .frequency: hasOnlyALongGap(finding) ? "A long gap between sessions" : "Trained once a week or less"
         case .staleStimulus: "The same top set, repeated"
         case .nutrition:
             switch finding.evidence {
@@ -153,7 +159,10 @@ struct FindingPresentation: Identifiable {
 
     static func suggestion(_ finding: Finding) -> LocalizedStringResource {
         switch finding.kind {
-        case .frequency: "Add a second weekly session for this lift."
+        case .frequency:
+            hasOnlyALongGap(finding)
+                ? "Keep this lift in every week. With a second weekly session, missing one matters less."
+                : "Add a second weekly session for this lift."
         case .staleStimulus: "Shift the rep range."
         case .nutrition:
             if case .nutrition(_, _, _, true, _, _) = finding.evidence {

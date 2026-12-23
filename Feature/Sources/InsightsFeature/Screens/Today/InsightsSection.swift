@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What stands out today. The rows about a lift open its analysis.
+/// What stands out today in recovery, load and food.
 struct InsightsSection: View {
     let insights: [Insight]
 
@@ -11,12 +11,7 @@ struct InsightsSection: View {
                     .padding(.top, 10)
             }
             DividedRows(data: insights) { insight in
-                if let liftID = insight.liftID {
-                    NavigationLink(value: liftID) { InsightRow(insight: insight) }
-                        .buttonStyle(.plain)
-                } else {
-                    InsightRow(insight: insight)
-                }
+                InsightRow(insight: insight)
             }
         }
     }
@@ -26,7 +21,7 @@ private struct InsightRow: View {
     let insight: Insight
 
     var body: some View {
-        DisclosureRow(title: insight.title, detail: insight.detail, opens: insight.liftID != nil) {
+        DisclosureRow(title: insight.title, detail: insight.detail, opens: false) {
             Image(systemName: insight.status.symbol)
                 .text(.title)
                 .foregroundStyle(insight.status.tint)

@@ -58,7 +58,8 @@ import Testing
         let stale = try finding(.staleStimulus, in: findings)
         #expect(stale.verdict == .holds)
         #expect(stale.evidence == .staleStimulus(weightKg: 100, sessionsAtWeight: 5, sessions: 5, lowestReps: 4, highestReps: 5))
-        #expect(stale.confidence == .high)
+        // Even five out of five is only medium: a stuck lift repeats its weight anyway.
+        #expect(stale.confidence == .medium)
     }
 
     @Test func variedWeightsDoNotHoldForStaleStimulus() throws {
@@ -97,12 +98,25 @@ import Testing
         #expect(twiceWeekly.map(\.kind) == [.staleStimulus, .frequency, .recovery, .fatigue, .order, .nutrition, .bodyWeight])
         #expect(twiceWeekly.map(\.verdict) == [.holds, .doesNotHold] + Array(repeating: .notEnoughData, count: 5))
 
-        // Both hold for the demo bench; stale stimulus is the more confident of the two.
+        // Both hold for the demo bench; the repeated top set comes after anything else that holds.
         let bench = diagnosis.diagnose(sessions: DemoLifts.stalledBench(now: now).sessions, now: now)
-        #expect(bench.prefix(3).map(\.kind) == [.staleStimulus, .frequency, .fatigue])
+        #expect(bench.prefix(3).map(\.kind) == [.frequency, .staleStimulus, .fatigue])
         #expect(bench.prefix(3).map(\.verdict) == [.holds, .holds, .doesNotHold])
-        #expect(bench.prefix(2).map(\.confidence) == [.high, .medium])
+        #expect(bench.prefix(2).map(\.confidence) == [.medium, .medium])
         #expect(bench.dropFirst(3).allSatisfy { $0.verdict == .notEnoughData })
+    }
+
+    @Test func aRepeatedTopSetComesAfterALessConfidentExplanation() {
+        // Twice a week, so frequency does not hold, and always done after the same muscles.
+        let placements = (0..<10).map {
+            LiftPlacement(date: now.addingTimeInterval(-Double($0 * 3 + 1) * 86_400), sameMuscleSetsBefore: 4)
+        }
+        let findings = diagnosis.diagnose(
+            sessions: sessions((0..<10).map { ($0 * 3 + 1, 100, 5) }), now: now, placements: placements)
+
+        #expect(findings.prefix(2).map(\.kind) == [.order, .staleStimulus])
+        #expect(findings.prefix(2).map(\.verdict) == [.holds, .holds])
+        #expect(findings.prefix(2).map(\.confidence) == [.low, .medium])
     }
 
     // MARK: Recovery

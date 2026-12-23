@@ -1,17 +1,16 @@
 import Engine
 import SwiftUI
 
-/// One plain-language observation for the Today screen, drawn from results the rules already produced.
+/// One plain-language observation about recovery, load or food for the Today screen, drawn from
+/// results the rules already produced. Lifts have cards of their own.
 struct Insight: Identifiable {
     let id: String
     let status: StatusStyle
     let title: LocalizedStringResource
     let detail: LocalizedStringResource
-    /// The lift this is about, when it is about one.
-    var liftID: LiftReport.ID?
 
     @MainActor
-    static func all(today: TodayBriefing, lifts: [LiftReport]) -> [Insight] {
+    static func all(today: TodayBriefing) -> [Insight] {
         var insights: [Insight] = []
 
         for driver in today.result.drivers where driver.lean != .neutral {
@@ -46,33 +45,6 @@ struct Insight: Identifiable {
         }
 
         insights += NutritionPresentation.insights(today.nutrition)
-
-        for lift in lifts {
-            switch lift.assessment.status {
-            case .stalled:
-                let weeks = lift.windowDays / 7
-                let detail: LocalizedStringResource =
-                    if let likeliest = lift.likelyFindings.first {
-                        "Most likely explanation: \(FindingPresentation.title(likeliest.finding))."
-                    } else {
-                        "Nothing checked so far explains it."
-                    }
-                insights.append(Insight(
-                    id: "lift-\(lift.id)", status: .caution,
-                    title: "\(lift.name) has not improved in \(weeks) weeks", detail: detail, liftID: lift.id
-                ))
-            case .progressing:
-                guard let change = lift.assessment.evidence?.change else { continue }
-                insights.append(Insight(
-                    id: "lift-\(lift.id)", status: .good,
-                    title: "\(lift.name) is progressing",
-                    detail: "Best estimated 1RM \(Format.percentChange(change)) on the \(lift.baselineDays / 7) weeks before.",
-                    liftID: lift.id
-                ))
-            case .notEnoughData:
-                continue
-            }
-        }
         return insights
     }
 }

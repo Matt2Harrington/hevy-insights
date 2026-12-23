@@ -13,6 +13,7 @@ What exists today:
 - **Nutrition**: the last 7 days of eating against your own 4 weeks before, protein per kg of body weight, and the macro split. Food comes from whichever meal-logging app writes to Apple Health; Hevy's API has no nutrition data.
 - **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
 - **Correlations**: strength, volume, sleep and HRV over the last 90 days, each compared with what came before it (sleep, HRV, resting heart rate, calories, protein, carbs, sets). Each pair opens a chart of the days behind it. A pattern is only claimed when it is clearer than chance and is not just both sides drifting the same way, and it is never called a cause.
+- **Lift cards**: on Today, a swipeable card for each main lift with its trend, the most likely explanation of a stall and its numbers, what to try, and the next medal. When many lifts stall together it says so, since that points at something they share.
 - **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and seven plateau checks (training frequency, a repeated top set, shorter sleep or lower HRV, more work with weaker sessions, coming after the same muscles, eating less or low protein, and losing body weight).
 - **Medals**: every personal record you have ever set, as a 3D medal. Gold is still your record, silver was the best of its calendar year, bronze has been beaten. The open medal turns under a finger and leans as you tilt the phone; tap one for the workout that earned it, how the record has grown, and a picture to share. Hevy's API does not return its medals, so they are worked out from the workouts using Hevy's published list of record types.
 - **Next medals**: an unlit medal for each main lift with the sets that would earn it, and a range of weeks when the last 12 weeks show a clear pace. It says so when there is no pace to go by, and to save the attempt on a day the call is to back off.
@@ -30,6 +31,7 @@ Connecting with an API key and syncing have been used with a real account. "Conn
 ## Principles
 
 - A finding says "most likely", shows its evidence, and carries a confidence level.
+- A repeated top set ranks below every other explanation that holds and is never high confidence, because a stuck lift nearly always repeats its weight.
 - When there is not enough data, the app says so.
 - Fixed rules decide. No language model is involved.
 - Health data stays on the device.

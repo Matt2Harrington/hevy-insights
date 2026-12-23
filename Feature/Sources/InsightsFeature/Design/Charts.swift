@@ -369,19 +369,56 @@ private struct AxisText: View {
     }
 }
 
-/// A lift's estimated one-rep max over time, small enough for a list row.
-struct Sparkline: View {
-    let points: [TrendPoint]
-
+extension [TrendPoint] {
     /// The value range to draw. Never narrower than 12% of the top value, so that one
     /// slightly lower session on a flat lift does not look like a collapse.
-    private var domain: ClosedRange<Double> {
-        let values = points.map(\.estimate.value)
+    fileprivate var steadyDomain: ClosedRange<Double> {
+        let values = map(\.estimate.value)
         guard let low = values.min(), let high = values.max() else { return 0...1 }
-        let span = max(high - low, high * 0.12)
+        let span = Swift.max(high - low, high * 0.12)
         let middle = (high + low) / 2
         return (middle - span / 2)...(middle + span / 2)
     }
+}
+
+/// A lift's estimated one-rep max on a card: the line, the weeks being judged, and the best before
+/// them. No axes and nothing to touch, so that a swipe across it moves the cards.
+struct TrendStrip: View {
+    let points: [TrendPoint]
+    let start: Date
+    let window: ClosedRange<Date>
+    let best: Double
+
+    var body: some View {
+        let shown = points.filter { $0.date >= start }
+        Chart {
+            RectangleMark(xStart: .value("Window start", window.lowerBound), xEnd: .value("Window end", window.upperBound))
+                .foregroundStyle(Theme.wash)
+            RuleMark(y: .value("Best before", best))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .foregroundStyle(Theme.label)
+            ForEach(shown) { point in
+                LineMark(x: .value("Date", point.date), y: .value("Estimated 1RM", point.estimate.value))
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(Theme.accent)
+                PointMark(x: .value("Date", point.date), y: .value("Estimated 1RM", point.estimate.value))
+                    .symbolSize(18)
+                    .foregroundStyle(Theme.accent)
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartXScale(domain: start...window.upperBound)
+        .chartYScale(domain: shown.steadyDomain)
+        .chartLegend(.hidden)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A lift's estimated one-rep max over time, small enough for a list row.
+struct Sparkline: View {
+    let points: [TrendPoint]
 
     var body: some View {
         Chart(points) { point in
@@ -391,7 +428,7 @@ struct Sparkline: View {
         .foregroundStyle(Theme.accent)
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
-        .chartYScale(domain: domain)
+        .chartYScale(domain: points.steadyDomain)
         .chartLegend(.hidden)
         .frame(width: 56, height: 28)
         .accessibilityHidden(true)

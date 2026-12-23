@@ -148,7 +148,8 @@ public struct PlateauDiagnosis: Sendable {
         self.settings = settings
     }
 
-    /// Findings ranked for display: those that hold first, most confident first.
+    /// Findings ranked for display: those that hold first, most confident first. A repeated top
+    /// set comes after everything else that holds, however confident.
     ///
     /// - Parameters:
     ///   - nutrition: The food log, one entry per day. Empty when there is none.
@@ -174,9 +175,10 @@ public struct PlateauDiagnosis: Sendable {
         ]
         func rank(_ finding: Finding) -> Int {
             switch finding.verdict {
-            case .holds: 0
-            case .doesNotHold: 1
-            case .notEnoughData: 2
+            // A repeated top set describes most stalls, so anything else that holds says more.
+            case .holds: finding.kind == .staleStimulus ? 1 : 0
+            case .doesNotHold: 2
+            case .notEnoughData: 3
             }
         }
         return findings.enumerated().sorted { a, b in
@@ -219,8 +221,6 @@ public struct PlateauDiagnosis: Sendable {
         let share = Double(repeated.count) / Double(window.count)
         let holds = share >= settings.repeatedShare && highest - lowest <= settings.repsTolerance
 
-        let confidence: Confidence =
-            if window.count >= 5 && repeated.count == window.count { .high } else if window.count >= 5 { .medium } else { .low }
         return Finding(
             kind: .staleStimulus,
             verdict: holds ? .holds : .doesNotHold,
@@ -228,7 +228,9 @@ public struct PlateauDiagnosis: Sendable {
                 weightKg: repeated[0].estimate.weightKg, sessionsAtWeight: repeated.count, sessions: window.count,
                 lowestReps: lowest, highestReps: highest
             ),
-            confidence: confidence
+            // Never high: a lift that is stuck nearly always repeats its top weight, so this can
+            // be the result of the stall as easily as the reason for it.
+            confidence: window.count >= 5 ? .medium : .low
         )
     }
 

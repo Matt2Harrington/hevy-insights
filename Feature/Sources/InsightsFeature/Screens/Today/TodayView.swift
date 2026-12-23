@@ -51,11 +51,16 @@ private struct TodaySections: View {
     @Binding var plannedRoutineID: String?
 
     var body: some View {
+        let shownLifts = LiftCardsSection.shown(lifts)
         BalancedColumns {
             CallSection(result: briefing.result)
                 .entrance(order: 0)
-            InsightsSection(insights: Insight.all(today: briefing, lifts: lifts))
+            InsightsSection(insights: Insight.all(today: briefing))
                 .entrance(order: 1)
+            if !shownLifts.isEmpty {
+                LiftCardsSection(lifts: shownLifts, isBackingOff: briefing.result.call == .backOff)
+                    .entrance(order: 1)
+            }
             if !trials.isEmpty {
                 TrialsSection(trials: trials, stopFollowing: isDemo ? nil : stopFollowing)
                     .entrance(order: 1)

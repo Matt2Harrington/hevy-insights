@@ -8,8 +8,7 @@ struct MilestonesSection: View {
     let medals: [MilestoneMedal]
     let progress: [MilestoneProgress]
 
-    /// About as many as show at once. The row runs on past its own edge on a closed iPhone Duo,
-    /// where a medal is on screen without being reported as seen, so these do not wait for that.
+    /// About as many as show at once. These do not wait to be reported as seen.
     private static let firstShown = 6
 
     var body: some View {
@@ -28,9 +27,13 @@ struct MilestonesSection: View {
                                 .buttonStyle(.plain)
                         }
                     }
+                    // Room for the shadows, which the row would cut off.
+                    .padding(.vertical, 8)
                 }
+                .contentMargins(.horizontal, Theme.margin, for: .scrollContent)
                 .scrollIndicators(.hidden)
-                .scrollClipDisabled()
+                .padding(.horizontal, -Theme.margin)
+                .padding(.vertical, -8)
             }
             if !progress.isEmpty {
                 VStack(spacing: 14) {
