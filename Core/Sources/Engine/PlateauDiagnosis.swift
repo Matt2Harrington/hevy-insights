@@ -25,7 +25,9 @@ public struct Finding: Sendable, Equatable, Identifiable {
     public enum Verdict: Sendable, Equatable { case holds, doesNotHold, notEnoughData }
 
     public enum Evidence: Sendable, Equatable {
-        case frequency(sessions: Int, sessionsPerWeek: Double, longestGapDays: Int)
+        /// `earlierPerWeek` is the same rate for the weeks before the window. Nil when there were
+        /// too few sessions then.
+        case frequency(sessions: Int, sessionsPerWeek: Double, longestGapDays: Int, earlierPerWeek: Double?)
         case staleStimulus(weightKg: Double, sessionsAtWeight: Int, sessions: Int, lowestReps: Int, highestReps: Int)
         /// Daily averages over the counted days of the stall window. `earlierEnergyKcal` is the
         /// same average for the weeks before it. A value is nil when it could not be worked out.
@@ -105,6 +107,8 @@ public struct PlateauDiagnosis: Sendable {
         public var lowFrequencyPerWeek = 1.0
         /// A gap this long between sessions also makes frequency hold.
         public var longGapDays = 14
+        /// Trained less often than before the window by at least this share counts as a change.
+        public var lessOften = 0.25
         /// Share of sessions that must repeat the same top-set weight for a stale stimulus.
         public var repeatedShare = 0.75
         /// The repeated sets may differ by at most this many reps.
@@ -115,7 +119,8 @@ public struct PlateauDiagnosis: Sendable {
         public var minimumNutritionDays = 14
         /// Counted days in the window from which the nutrition check is given medium confidence.
         public var wellLoggedNutritionDays = 28
-        /// How far back, before the window, recovery and exercise order are compared with. In days.
+        /// How far back, before the window, frequency, recovery and exercise order are compared
+        /// with. In days.
         public var earlierDays = 55
         /// Nights needed in the window, and in the period before it.
         public var minimumNights = 14
@@ -163,10 +168,11 @@ public struct PlateauDiagnosis: Sendable {
         calendar: Calendar = .current
     ) -> [Finding] {
         let windowStart = now.addingTimeInterval(-Double(settings.windowDays) * 86_400)
-        let window = OneRepMax.trend(of: sessions).filter { $0.date > windowStart && $0.date <= now }
+        let trend = OneRepMax.trend(of: sessions)
+        let window = trend.filter { $0.date > windowStart && $0.date <= now }
 
         let findings = [
-            frequency(window), staleStimulus(window),
+            frequency(window, before: trend.filter { $0.date <= windowStart }, windowStart: windowStart), staleStimulus(window),
             recovery(health, windowStart: windowStart, now: now),
             fatigue(sessions, windowStart: windowStart, now: now),
             order(placements, windowStart: windowStart, now: now),
@@ -189,21 +195,46 @@ public struct PlateauDiagnosis: Sendable {
         }.map(\.element)
     }
 
-    private func frequency(_ window: [TrendPoint]) -> Finding {
+    /// Holds when the lift is trained rarely, or with a long gap. If it was trained just as rarely
+    /// before the stall, that alone explains less, so confidence is low.
+    ///
+    /// - Parameter before: Everything up to the start of the window, oldest first.
+    private func frequency(_ window: [TrendPoint], before: [TrendPoint], windowStart: Date) -> Finding {
         guard window.count >= 2 else {
             return Finding(kind: .frequency, verdict: .notEnoughData, evidence: nil, confidence: nil)
         }
         let perWeek = Double(window.count) / (Double(settings.windowDays) / 7)
-        let longestGap = zip(window, window.dropFirst())
-            .map { Int(($1.date.timeIntervalSince($0.date) / 86_400).rounded()) }
-            .max() ?? 0
-        let holds = perWeek <= settings.lowFrequencyPerWeek || longestGap >= settings.longGapDays
+        func longestGap(_ points: [TrendPoint]) -> Int {
+            zip(points, points.dropFirst())
+                .map { Int(($1.date.timeIntervalSince($0.date) / 86_400).rounded()) }
+                .max() ?? 0
+        }
+        let gap = longestGap(window)
+        let holds = perWeek <= settings.lowFrequencyPerWeek || gap >= settings.longGapDays
+
+        let earlierStart = windowStart.addingTimeInterval(-Double(settings.earlierDays) * 86_400)
+        let earlier = before.filter { $0.date > earlierStart }
+        let earlierPerWeek: Double? =
+            if earlier.count < 3 {
+                nil
+            } else if earlier.count < before.count {
+                Double(earlier.count) / (Double(settings.earlierDays) / 7)
+            } else {
+                // The lift was new then: counted from its first session, which only starts the clock.
+                Double(earlier.count - 1) / (windowStart.timeIntervalSince(earlier[0].date) / (7 * 86_400))
+            }
+        let isNew = earlierPerWeek.map { rate in
+            perWeek <= rate * (1 - settings.lessOften)
+                || (gap >= settings.longGapDays && longestGap(earlier) < settings.longGapDays)
+        } ?? false
         return Finding(
             kind: .frequency,
             verdict: holds ? .holds : .doesNotHold,
-            evidence: .frequency(sessions: window.count, sessionsPerWeek: perWeek, longestGapDays: longestGap),
+            evidence: .frequency(
+                sessions: window.count, sessionsPerWeek: perWeek, longestGapDays: gap, earlierPerWeek: earlierPerWeek
+            ),
             // How often a lift is trained is a plain fact; that it explains the stall is not.
-            confidence: window.count >= 4 ? .medium : .low
+            confidence: window.count >= 4 && isNew ? .medium : .low
         )
     }
 

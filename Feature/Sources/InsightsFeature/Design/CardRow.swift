@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Cards side by side that snap into place as they are swiped, with the edge of the next one
-/// showing and a dot for each underneath. Every card is as tall as the tallest, so nothing below
-/// moves while swiping.
+/// Large cards shown one at a time, the full width of their section. Each swipe moves one card on,
+/// and a dot for each sits underneath. Every card is as tall as the tallest, so nothing below moves
+/// while swiping.
 struct CardRow<Data: RandomAccessCollection, Card: View>: View where Data.Element: Identifiable {
     let data: Data
     @ViewBuilder let card: (Data.Element) -> Card
@@ -10,11 +10,8 @@ struct CardRow<Data: RandomAccessCollection, Card: View>: View where Data.Elemen
     @State private var current: Data.Element.ID?
     @State private var width: CGFloat = 0
 
-    /// How much of the next card shows.
-    private let peek: CGFloat = 28
-    private let spacing: CGFloat = 12
-    /// Wide enough for a phone. On anything wider, more than one shows.
-    private let widest: CGFloat = 400
+    /// Enough to keep the neighbours out of the margins while a card is at rest.
+    private let spacing = Theme.margin * 2
 
     var body: some View {
         VStack(spacing: 14) {
@@ -23,7 +20,7 @@ struct CardRow<Data: RandomAccessCollection, Card: View>: View where Data.Elemen
                     ForEach(data) { element in
                         card(element)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .background(Theme.fill, in: .rect(cornerRadius: Theme.corner))
+                            .background { CardSurface() }
                             .frame(width: cardWidth)
                     }
                 }
@@ -31,10 +28,13 @@ struct CardRow<Data: RandomAccessCollection, Card: View>: View where Data.Elemen
                 .scrollTargetLayout()
             }
             .contentMargins(.horizontal, Theme.margin, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
+            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
             .scrollPosition(id: $current)
             .scrollIndicators(.hidden)
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            // A scroll view draws on into the safe area, which would show the next card behind a
+            // tab bar at the side.
+            .clipped()
             // To both edges of the section, as every sideways row does.
             .padding(.horizontal, -Theme.margin)
             if data.count > 1 { dots }
@@ -44,9 +44,7 @@ struct CardRow<Data: RandomAccessCollection, Card: View>: View where Data.Elemen
 
     private var cardWidth: CGFloat {
         // Before the first measurement, something close to a phone's.
-        guard width > 0 else { return 300 }
-        let whole = width - Theme.margin * 2
-        return min(data.count > 1 ? whole - peek : whole, widest)
+        width > 0 ? width - Theme.margin * 2 : 300
     }
 
     private var dots: some View {
@@ -60,5 +58,18 @@ struct CardRow<Data: RandomAccessCollection, Card: View>: View where Data.Elemen
         .frame(maxWidth: .infinity)
         .animation(.snappy(duration: 0.2), value: current)
         .accessibilityHidden(true)
+    }
+}
+
+/// A rounded rectangle lit from its top corner, in the blue the page glows with.
+private struct CardSurface: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.cardCorner, style: .continuous)
+        shape
+            .fill(LinearGradient(gradient: Theme.card, startPoint: .topLeading, endPoint: .bottomTrailing))
+            .strokeBorder(
+                LinearGradient(colors: [Theme.cardEdge, Theme.hairline], startPoint: .topLeading, endPoint: .bottomTrailing),
+                lineWidth: 1
+            )
     }
 }

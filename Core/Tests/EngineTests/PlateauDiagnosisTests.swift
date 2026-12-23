@@ -26,8 +26,55 @@ import Testing
 
         let frequency = try finding(.frequency, in: findings)
         #expect(frequency.verdict == .holds)
-        #expect(frequency.evidence == .frequency(sessions: 5, sessionsPerWeek: 1, longestGapDays: 7))
-        #expect(frequency.confidence == .medium)
+        #expect(frequency.evidence == .frequency(sessions: 5, sessionsPerWeek: 1, longestGapDays: 7, earlierPerWeek: nil))
+        // Nothing earlier to compare with.
+        #expect(frequency.confidence == .low)
+    }
+
+    /// Five weekly sessions in the window, after sessions on the given days before it.
+    func weekly(after earlier: [Int]) throws -> (confidence: Confidence?, earlierPerWeek: Double?) {
+        let days = earlier.sorted(by: >) + [30, 23, 16, 9, 2]
+        let found = try finding(.frequency, in: diagnosis.diagnose(sessions: sessions(days.map { ($0, 100, 5) }), now: now))
+        #expect(found.verdict == .holds)
+        guard case .frequency(_, _, _, let rate) = found.evidence else { return (nil, nil) }
+        return (found.confidence, rate)
+    }
+
+    @Test func onceAWeekCountsForMoreWhenItUsedToBeTwice() throws {
+        let twice = try weekly(after: (0..<20).map { 36 + $0 * 7 / 2 })
+        #expect(twice.confidence == .medium)
+        #expect(abs(try #require(twice.earlierPerWeek) - 2) < 0.1)
+
+        // Once a week before the stall as well, while the lift was improving.
+        let same = try weekly(after: (0..<12).map { 37 + $0 * 7 })
+        #expect(same.confidence == .low)
+        #expect(abs(try #require(same.earlierPerWeek) - 1) < 0.1)
+    }
+
+    @Test func aLiftThatWasNewIsComparedFromItsFirstSession() throws {
+        // Twice a week, but only for the three weeks before the window.
+        let new = try weekly(after: [56, 53, 49, 46, 42, 39, 36])
+        #expect(new.confidence == .medium)
+        #expect(abs(try #require(new.earlierPerWeek) - 2) < 0.1)
+
+        // Two sessions are too few to compare with.
+        let tooFew = try weekly(after: [44, 37])
+        #expect(tooFew.confidence == .low)
+        #expect(tooFew.earlierPerWeek == nil)
+    }
+
+    @Test func aLongGapCountsForMoreWhenThereWasNoneBefore() throws {
+        // About as many sessions a week as before, but with a break of 16 days.
+        let window = [33, 31, 29, 27, 11, 6, 2]
+        let steady = (0..<14).map { 37 + $0 * 5 }.reversed()
+        let first = diagnosis.diagnose(sessions: sessions((steady + window).map { ($0, 100, 5) }), now: now)
+        #expect(try finding(.frequency, in: first).confidence == .medium)
+
+        // The weeks before had a break like it.
+        let broken = steady.filter { !(50...65).contains($0) }
+        let again = diagnosis.diagnose(sessions: sessions((broken + window).map { ($0, 100, 5) }), now: now)
+        #expect(try finding(.frequency, in: again).verdict == .holds)
+        #expect(try finding(.frequency, in: again).confidence == .low)
     }
 
     @Test func twiceAWeekDoesNotHoldForFrequency() throws {
@@ -43,7 +90,7 @@ import Testing
 
         let frequency = try finding(.frequency, in: findings)
         #expect(frequency.verdict == .holds)
-        guard case .frequency(_, let perWeek, let gap) = frequency.evidence else {
+        guard case .frequency(_, let perWeek, let gap, _) = frequency.evidence else {
             Issue.record("Expected frequency evidence")
             return
         }
@@ -102,7 +149,8 @@ import Testing
         let bench = diagnosis.diagnose(sessions: DemoLifts.stalledBench(now: now).sessions, now: now)
         #expect(bench.prefix(3).map(\.kind) == [.frequency, .staleStimulus, .fatigue])
         #expect(bench.prefix(3).map(\.verdict) == [.holds, .holds, .doesNotHold])
-        #expect(bench.prefix(2).map(\.confidence) == [.medium, .medium])
+        // It was benched once a week while it was climbing too.
+        #expect(bench.prefix(2).map(\.confidence) == [.low, .medium])
         #expect(bench.dropFirst(3).allSatisfy { $0.verdict == .notEnoughData })
     }
 

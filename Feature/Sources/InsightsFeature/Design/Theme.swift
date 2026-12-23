@@ -18,6 +18,14 @@ enum Theme {
     /// Tiles, unselected chips, striped table rows and quiet buttons. Clear enough for the glow to
     /// show through, like every other surface.
     static let fill = Color.ink(light: 0.05, dark: 0.11)
+    /// A large card, from the corner it is lit from to the far one. It settles early, so that small
+    /// grey text sits on the quiet part.
+    static let card = Gradient(stops: [
+        .init(color: Color(light: 0xB9D9FF, dark: 0x1B5491), location: 0),
+        .init(color: Color(light: 0xE3F0FF, dark: 0x12304F), location: 0.4),
+        .init(color: Color(light: 0xF3F8FF, dark: 0x111A26), location: 1),
+    ])
+    static let cardEdge = Color(light: 0x9CC9FF, dark: 0x3F7FC4)
     /// Row separators and gridlines.
     static let hairline = Color.ink(light: 0.09, dark: 0.17, lightContrast: 0.3, darkContrast: 0.39)
 
@@ -41,6 +49,7 @@ enum Theme {
     /// Space between two sections, on top of their own padding, and between two columns of them.
     static let gap: CGFloat = 12
     static let corner: CGFloat = 12
+    static let cardCorner: CGFloat = 26
 }
 
 extension Color {

@@ -44,11 +44,11 @@ private struct LiftCard: View {
 
     var body: some View {
         let shown = LiftPresentation(lift.assessment, windowDays: lift.windowDays, baselineDays: lift.baselineDays)
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lift.name)
-                        .text(.heading)
+                        .text(.title)
                     StatusLabel(status: shown.status, text: shown.headline)
                         .text(.detail)
                 }
@@ -61,11 +61,11 @@ private struct LiftCard: View {
                     points: lift.trend, start: numbers.windowStart.addingTimeInterval(-Double(lift.baselineDays) * 86_400),
                     window: numbers.windowStart...lift.assessedAt, best: numbers.baselineBest.value
                 )
-                .frame(height: 76)
+                .frame(height: 132)
                 Text("Best estimated 1RM")
                     .text(.caption)
                     .foregroundStyle(Theme.label)
-                    .padding(.bottom, -6)
+                    .padding(.bottom, -10)
                 HStack(alignment: .top) {
                     StatColumn(title: "Last \(lift.windowDays / 7) weeks", value: Format.weight(numbers.windowBest.value))
                     Spacer(minLength: 8)
@@ -85,7 +85,7 @@ private struct LiftCard: View {
             }
         }
         .multilineTextAlignment(.leading)
-        .padding(16)
+        .padding(20)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityHint("Shows the analysis")

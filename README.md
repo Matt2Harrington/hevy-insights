@@ -32,6 +32,7 @@ Connecting with an API key and syncing have been used with a real account. "Conn
 
 - A finding says "most likely", shows its evidence, and carries a confidence level.
 - A repeated top set ranks below every other explanation that holds and is never high confidence, because a stuck lift nearly always repeats its weight.
+- Training a lift rarely counts for less when it was trained just as rarely before the stall.
 - When there is not enough data, the app says so.
 - Fixed rules decide. No language model is involved.
 - Health data stays on the device.

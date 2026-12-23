@@ -60,8 +60,15 @@ struct FindingPresentation: Identifiable {
         title = Self.title(finding)
         suggestion = Self.suggestion(finding)
         switch finding.evidence {
-        case .frequency(let sessions, let perWeek, let gap):
-            evidence = "\(sessions) sessions in the last 5 weeks, about \(Format.decimal(perWeek)) a week. Longest gap: \(gap) days."
+        case .frequency(let sessions, let perWeek, let gap, let earlier):
+            if let earlier {
+                evidence = """
+                    \(sessions) sessions in the last 5 weeks, about \(Format.decimal(perWeek)) a week, against about \
+                    \(Format.decimal(earlier)) a week in the 8 weeks before. Longest gap: \(gap) days.
+                    """
+            } else {
+                evidence = "\(sessions) sessions in the last 5 weeks, about \(Format.decimal(perWeek)) a week. Longest gap: \(gap) days."
+            }
         case .staleStimulus(let weightKg, let atWeight, let sessions, let low, let high):
             evidence = low == high
                 ? "Top set was \(Format.weight(weightKg)) for \(low) reps in \(atWeight) of \(sessions) recent sessions."
@@ -130,7 +137,7 @@ struct FindingPresentation: Identifiable {
 
     /// True when the lift was trained often enough on average, and only a break makes frequency hold.
     private static func hasOnlyALongGap(_ finding: Finding) -> Bool {
-        guard finding.verdict == .holds, case .frequency(_, let perWeek, _) = finding.evidence else { return false }
+        guard finding.verdict == .holds, case .frequency(_, let perWeek, _, _) = finding.evidence else { return false }
         return perWeek > PlateauDiagnosis.Settings().lowFrequencyPerWeek
     }
 
