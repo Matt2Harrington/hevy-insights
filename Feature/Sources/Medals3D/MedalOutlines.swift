@@ -93,6 +93,27 @@ enum MedalOutlines {
             piece(ring(0.017, width: 0.012), x: -0.095)
             piece(disc(0.022), x: 0.095)
             for x in [CGFloat(-0.045), 0, 0.045] { bar(x, 0, 0.026, 0.013) }
+        case .flame:
+            path.move(to: CGPoint(x: 0, y: -0.062))
+            path.addCurve(
+                to: CGPoint(x: 0.048, y: -0.012), control1: CGPoint(x: 0.030, y: -0.062), control2: CGPoint(x: 0.048, y: -0.042)
+            )
+            path.addCurve(
+                to: CGPoint(x: 0.024, y: 0.032), control1: CGPoint(x: 0.048, y: 0.010), control2: CGPoint(x: 0.034, y: 0.018)
+            )
+            path.addCurve(
+                to: CGPoint(x: 0.012, y: 0.008), control1: CGPoint(x: 0.024, y: 0.020), control2: CGPoint(x: 0.020, y: 0.010)
+            )
+            path.addCurve(
+                to: CGPoint(x: -0.010, y: 0.070), control1: CGPoint(x: 0.018, y: 0.034), control2: CGPoint(x: 0.010, y: 0.056)
+            )
+            path.addCurve(
+                to: CGPoint(x: -0.048, y: -0.012), control1: CGPoint(x: -0.008, y: 0.036), control2: CGPoint(x: -0.048, y: 0.022)
+            )
+            path.addCurve(
+                to: CGPoint(x: 0, y: -0.062), control1: CGPoint(x: -0.048, y: -0.042), control2: CGPoint(x: -0.030, y: -0.062)
+            )
+            path.closeSubpath()
         }
         return path
     }

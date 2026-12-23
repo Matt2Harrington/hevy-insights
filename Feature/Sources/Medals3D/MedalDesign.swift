@@ -10,11 +10,13 @@ public struct MedalDesign: Hashable, Sendable {
         case bronze
         /// Dark bare metal with no enamel: a medal that has not been earned.
         case unstruck
+        /// Bright steel with a deep red enamel ring, on a red ribbon.
+        case steel
     }
 
     /// The small raised picture over the number.
     public enum Emblem: Hashable, Sendable, CaseIterable {
-        case barbell, star, plate, stack, chevrons, stopwatch, route
+        case barbell, star, plate, stack, chevrons, stopwatch, route, flame
     }
 
     public var finish: Finish

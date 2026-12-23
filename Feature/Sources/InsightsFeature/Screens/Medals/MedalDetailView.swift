@@ -14,7 +14,7 @@ struct MedalDetailView: View {
 
     var body: some View {
         Page(glow: medal.mark.standing.glow) {
-            MedalShowcase(medal: medal, height: Self.showcaseHeight)
+            MedalShowcase(medal: EarnedMedal(medal), height: Self.showcaseHeight)
             BalancedColumns {
                 MedalFactsSection(medal: medal, isDemo: isDemo)
                 RecordGrowthSection(medal: medal, line: line)
@@ -22,7 +22,7 @@ struct MedalDetailView: View {
         }
         .title(Text(MedalPresentation.shortName(medal.exercise)), after: Self.showcaseHeight)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { MedalShareButton(medal: medal, isDemo: isDemo) }
+            ToolbarItem(placement: .topBarTrailing) { MedalShareButton(medal: EarnedMedal(medal), isDemo: isDemo) }
         }
     }
 }
@@ -119,7 +119,7 @@ extension RecordGrowthSection {
 
 /// Shares a picture of the medal. Nothing is sent anywhere until the person picks where.
 struct MedalShareButton: View {
-    let medal: Medal
+    let medal: EarnedMedal
     let isDemo: Bool
 
     @State private var card: Image?
@@ -127,7 +127,7 @@ struct MedalShareButton: View {
     var body: some View {
         Group {
             if let card {
-                ShareLink(item: card, preview: SharePreview(Text(medal.exercise), image: card))
+                ShareLink(item: card, preview: SharePreview(Text(medal.name), image: card))
             } else {
                 // Holds the button's place until the picture is ready.
                 Image(systemName: "square.and.arrow.up")
@@ -136,7 +136,7 @@ struct MedalShareButton: View {
             }
         }
         .task(id: medal.id) {
-            let design = MedalPresentation(medal).design
+            let design = medal.design
             guard let picture = await MedalPhotographer.shared.photograph(design, side: 840) else { return }
             let renderer = ImageRenderer(content: MedalCard(medal: medal, isDemo: isDemo, picture: Image(uiImage: picture)))
             renderer.scale = 3
@@ -147,23 +147,22 @@ struct MedalShareButton: View {
 
 /// What gets shared: the medal on the case lining with its name and number.
 private struct MedalCard: View {
-    let medal: Medal
+    let medal: EarnedMedal
     let isDemo: Bool
     let picture: Image
 
     var body: some View {
-        let shown = MedalPresentation(medal)
         VStack(spacing: 18) {
             picture
                 .resizable()
                 .frame(width: 270, height: 270)
                 .shadow(color: .black.opacity(0.5), radius: 12, y: 10)
             VStack(spacing: 4) {
-                Text(medal.exercise)
+                Text(medal.name)
                     .text(.title)
-                Text("\(String(localized: medal.mark.kind.name)), \(shown.value)")
+                Text(medal.detail)
                     .text(.body)
-                Text(Format.day(medal.mark.date))
+                Text(Format.day(medal.date))
                     .text(.detail)
                     .opacity(0.65)
                 if isDemo {

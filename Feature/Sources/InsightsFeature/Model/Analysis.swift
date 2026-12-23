@@ -84,6 +84,9 @@ struct InsightsContent: Equatable {
     let medals: [Medal]
     /// One for each main lift that has a record to beat, nearest first.
     let nextMedals: [NextMedal]
+    /// Round numbers reached, newest first.
+    let milestones: [MilestoneMedal]
+    let milestoneProgress: [MilestoneProgress]
     /// Saved routine changes, newest first.
     let trials: [TrialReport]
     let routines: [RoutineChoice]
@@ -101,6 +104,7 @@ enum InsightsAnalysis {
         snapshot: HevySnapshot, lastNight: DailyHealth?, history: [DailyHealth],
         nutrition: [DailyNutrition] = [], bodyWeightKg: Double? = nil, bodyWeights: [DailyBodyWeight] = [],
         trials: [RoutineTrial] = [], weightStepKg: Double = RoutineChangeBuilder.weightStep,
+        milestoneRules: MilestoneRules = .kilograms,
         plannedRoutineID: String?, isDemo: Bool, now: Date
     ) -> InsightsContent {
         let detector = PlateauDetector()
@@ -204,6 +208,8 @@ enum InsightsAnalysis {
             lifts: byAttention(reports),
             medals: MedalCase.medals(from: snapshot.workouts, templates: snapshot.templates),
             nextMedals: nearestFirst(reports.compactMap(\.nextMedal)),
+            milestones: MedalCase.milestones(from: snapshot.workouts, templates: snapshot.templates, rules: milestoneRules),
+            milestoneProgress: MedalCase.milestoneProgress(from: snapshot.workouts, rules: milestoneRules, now: now),
             trials: trialReports,
             routines: snapshot.routines
                 .map { RoutineChoice(id: $0.id, title: $0.title) }

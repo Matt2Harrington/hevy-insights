@@ -68,9 +68,10 @@ enum MedalMint {
 
         let navy = UIColor(red: 0.02, green: 0.05, blue: 0.12, alpha: 1)
         let white = UIColor(white: 0.92, alpha: 1)
-        let blue = UIColor(red: 0, green: 0.45, blue: 0.95, alpha: 1)
+        let middle = finish == .steel
+            ? UIColor(red: 0.72, green: 0.05, blue: 0.09, alpha: 1) : UIColor(red: 0, green: 0.45, blue: 0.95, alpha: 1)
         let stripes: [(x: CGFloat, width: CGFloat, color: UIColor)] = [
-            (-0.14, 0.05, navy), (-0.09, 0.05, white), (-0.04, 0.08, blue), (0.04, 0.05, white), (0.09, 0.05, navy),
+            (-0.14, 0.05, navy), (-0.09, 0.05, white), (-0.04, 0.08, middle), (0.04, 0.05, white), (0.09, 0.05, navy),
         ]
         for side in [CGFloat(-1), 1] {
             for (index, stripe) in stripes.enumerated() {

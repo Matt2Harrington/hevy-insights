@@ -82,4 +82,42 @@ import Testing
         for standing in RecordMark.Standing.allCases { #expect(found.contains { $0.mark.standing == standing }) }
         #expect(Set(found.map(\.id.kind)) == Set(RecordKind.allCases))
     }
+
+    // MARK: Milestones
+
+    @Test func onlyABarbellEarnsPlateMilestones() throws {
+        func lift(_ id: String, _ equipment: String) -> ExerciseTemplate {
+            ExerciseTemplate(id: id, title: id.capitalized, type: "weight_reps", primaryMuscleGroup: .chest, equipment: equipment)
+        }
+        let found = MedalCase.milestones(
+            from: [
+                workout("w1", daysAgo: 3, [
+                    exercise("bench", "Bench", index: 0, [set(0, 140, 1, .warmup), set(1, 100, 5)]),
+                    exercise("press", "Leg Press", index: 1, [set(0, 200, 10)]),
+                ])
+            ],
+            templates: [lift("bench", "barbell"), lift("press", "machine")], rules: .kilograms
+        )
+
+        // The warm-up at 140 does not count.
+        #expect(found.map(\.milestone.mark) == [100])
+        let medal = try #require(found.first)
+        #expect(medal.exercise == "Bench")
+        #expect(medal.workoutTitle == "Workout")
+        #expect(medal.milestone.date == daysAgo(3))
+    }
+
+    @Test func theDemoAccountHasEveryKindOfMilestone() {
+        let snapshot = DemoHevy.snapshot(now: now)
+        let found = MedalCase.milestones(from: snapshot.workouts, templates: snapshot.templates, rules: .kilograms)
+
+        #expect(found.contains { $0.milestone.kind == .workouts && $0.milestone.mark == 50 })
+        #expect(found.contains { $0.milestone.kind == .weeksInARow })
+        #expect(found.contains { $0.milestone.kind == .totalWeight })
+        #expect(found.contains { $0.exercise == "Bench Press (Barbell)" && $0.milestone.mark == 100 })
+        #expect(found.map(\.milestone.date) == found.map(\.milestone.date).sorted(by: >))
+        #expect(MedalCase.milestoneProgress(from: snapshot.workouts, rules: .kilograms, now: now).map(\.kind) == [
+            .workouts, .weeksInARow, .totalWeight,
+        ])
+    }
 }

@@ -4,24 +4,23 @@ import Medals3D
 import SwiftUI
 
 /// Medals earned since the app was last looked at.
-struct MedalMoment: Identifiable, Equatable {
-    /// The one worth showing: from the latest workout, the kind that says the most.
-    let featured: Medal
-    let others: [Medal]
+@MainActor
+struct MedalMoment: Identifiable {
+    /// The one worth showing, from the latest workout.
+    let featured: EarnedMedal
+    let others: [EarnedMedal]
     let isDemo: Bool
 
-    var id: Medal.ID { featured.id }
+    let id: EarnedMedal.ID
 
     /// Nil when there are none.
-    init?(_ medals: [Medal], isDemo: Bool) {
-        // A one-rep max or a heaviest weight means more to people than a volume.
-        let order: [RecordKind] = [.bestOneRepMax, .heaviestWeight, .longestDistance, .longestTime, .mostReps]
-        func rank(_ medal: Medal) -> Int { order.firstIndex(of: medal.id.kind) ?? order.count }
-        guard let latest = medals.map(\.mark.date).max() else { return nil }
-        let candidates = medals.filter { $0.mark.date == latest }
-        guard let featured = candidates.min(by: { rank($0) < rank($1) }) else { return nil }
+    init?(_ medals: [EarnedMedal], isDemo: Bool) {
+        guard let latest = medals.map(\.date).max() else { return nil }
+        let candidates = medals.filter { $0.date == latest }
+        guard let featured = candidates.min(by: { $0.rank < $1.rank }) else { return nil }
         self.featured = featured
-        others = medals.filter { $0.id != featured.id }
+        id = featured.id
+        others = medals.filter { $0.id != featured.id }.sorted { $0.date != $1.date ? $0.date > $1.date : $0.rank < $1.rank }
         self.isDemo = isDemo
     }
 }
@@ -37,20 +36,19 @@ struct MedalMomentView: View {
 
     var body: some View {
         let medal = moment.featured
-        let shown = MedalPresentation(medal)
         NavigationStack {
-            Page(glow: medal.mark.standing.glow) {
+            Page(glow: medal.glow) {
                 MedalShowcase(medal: medal, height: medalHeight, dropsIn: true) { hasLanded = true }
                 VStack(spacing: 6) {
-                    Text("New record")
+                    Text(medal.kicker)
                         .text(.detail)
                         .foregroundStyle(Theme.label)
-                    Text(medal.exercise)
+                    Text(medal.name)
                         .text(.hero)
                         .accessibilityAddTraits(.isHeader)
-                    Text("\(String(localized: medal.mark.kind.name)), \(shown.value)")
+                    Text(medal.detail)
                         .text(.heading)
-                    Note("\(shown.gain) on \(medal.mark.kind.formatted(medal.mark.previous))")
+                    if let note = medal.note { Note("\(note)") }
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -89,7 +87,7 @@ struct MedalMomentView: View {
 }
 
 private struct OtherNewMedals: View {
-    let medals: [Medal]
+    let medals: [EarnedMedal]
 
     /// More than this would be a second medal case.
     private static let limit = 8
@@ -99,20 +97,19 @@ private struct OtherNewMedals: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(medals.prefix(Self.limit)) { medal in
-                        let shown = MedalPresentation(medal)
                         VStack(spacing: 4) {
-                            MedalPicture(design: shown.design, side: 84, waitsUntilSeen: false)
-                            Text(shown.value)
+                            MedalPicture(design: medal.design, side: 84, waitsUntilSeen: false)
+                            Text(medal.value)
                                 .text(.caption)
                                 .foregroundStyle(Theme.accent)
-                            Text(medal.mark.kind.name)
+                            Text(medal.kind)
                                 .text(.micro)
                                 .foregroundStyle(Theme.label)
                         }
                         .multilineTextAlignment(.center)
                         .frame(width: 92)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(shown.spoken)
+                        .accessibilityLabel(medal.spoken)
                     }
                 }
             }

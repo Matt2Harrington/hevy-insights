@@ -3,8 +3,8 @@ import InsightsData
 import Medals3D
 import SwiftUI
 
-/// Every personal record as a medal: the latest one live, the ones still to earn, what the metals
-/// mean, and the shelves.
+/// Every personal record as a medal: the latest one live, the ones still to earn, milestones, what
+/// the metals mean, and the shelves.
 public struct InsightsMedalsView: View {
     let model: InsightsModel
 
@@ -21,12 +21,16 @@ public struct InsightsMedalsView: View {
                         if !content.nextMedals.isEmpty {
                             NextMedalsSection(medals: content.nextMedals, isBackingOff: content.isBackingOff)
                         }
+                        MilestonesSection(medals: content.milestones, progress: content.milestoneProgress)
                         MedalSummarySection(medals: content.medals, now: content.today.date)
                     }
                     MedalShelves(medals: content.medals)
                 } else {
                     PageSection {
                         Note("Medals show here once you beat something you have done before. The first time you do an exercise sets the mark to beat.")
+                    }
+                    if !content.milestoneProgress.isEmpty {
+                        MilestonesSection(medals: content.milestones, progress: content.milestoneProgress)
                     }
                 }
             }
@@ -35,6 +39,11 @@ public struct InsightsMedalsView: View {
             .navigationDestination(for: Medal.ID.self) { id in
                 if let content = model.content, let medal = content.medals.first(where: { $0.id == id }) {
                     MedalDetailView(medal: medal, line: content.medals.line(of: medal), isDemo: content.isDemo)
+                }
+            }
+            .navigationDestination(for: Milestone.ID.self) { id in
+                if let content = model.content, let medal = content.milestones.first(where: { $0.id == id }) {
+                    MilestoneDetailView(medal: medal, isDemo: content.isDemo)
                 }
             }
             .navigationDestination(for: NextMedal.ID.self) { id in
@@ -141,11 +150,11 @@ struct MedalShowcase: View {
 
 extension MedalShowcase {
     init(
-        medal: Medal, height: CGFloat = usualHeight, dropsIn: Bool = false, onLanding: @escaping @MainActor () -> Void = {}
+        medal: EarnedMedal, height: CGFloat = usualHeight, dropsIn: Bool = false,
+        onLanding: @escaping @MainActor () -> Void = {}
     ) {
-        let shown = MedalPresentation(medal)
         self.init(
-            design: shown.design, glow: medal.mark.standing.glow, label: shown.spoken, backLabel: shown.spokenBack,
+            design: medal.design, glow: medal.glow, label: medal.spoken, backLabel: medal.spokenBack,
             height: height, dropsIn: dropsIn, onLanding: onLanding
         )
     }
@@ -157,7 +166,7 @@ private struct LatestMedalSection: View {
     var body: some View {
         let shown = MedalPresentation(medal)
         VStack(spacing: 0) {
-            MedalShowcase(medal: medal)
+            MedalShowcase(medal: EarnedMedal(medal))
             NavigationLink(value: medal.id) {
                 VStack(spacing: 4) {
                     Text("Latest medal")

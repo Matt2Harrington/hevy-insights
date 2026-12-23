@@ -164,16 +164,22 @@ public final class InsightsModel {
         guard !showsDemo, let content, let latest = snapshot?.workouts.map(\.startTime).max() else { return }
         defer { defaults.set(latest, forKey: Keys.medalsSeenUntil) }
         guard let seen = defaults.object(forKey: Keys.medalsSeenUntil) as? Date else { return }
-        medalMoment = MedalMoment(content.medals.filter { $0.mark.date > seen }, isDemo: false) ?? medalMoment
+        medalMoment = MedalMoment(Self.earned(content) { $0 > seen }, isDemo: false) ?? medalMoment
     }
 
     /// The demo has no new workouts, so its latest medals are shown the first time the case is opened.
     func celebrateDemoMedals() {
-        guard showsDemo, !defaults.bool(forKey: Keys.demoMedalSeen), let medals = content?.medals,
-            let latest = medals.first?.mark.date
+        guard showsDemo, !defaults.bool(forKey: Keys.demoMedalSeen), let content,
+            let latest = content.medals.first?.mark.date
         else { return }
         defaults.set(true, forKey: Keys.demoMedalSeen)
-        medalMoment = MedalMoment(medals.filter { $0.mark.date == latest }, isDemo: true)
+        medalMoment = MedalMoment(Self.earned(content) { $0 == latest }, isDemo: true)
+    }
+
+    /// Records and milestones from the workouts at the dates asked for.
+    private static func earned(_ content: InsightsContent, on isWanted: (Date) -> Bool) -> [EarnedMedal] {
+        content.medals.filter { isWanted($0.mark.date) }.map(EarnedMedal.init)
+            + content.milestones.filter { isWanted($0.milestone.date) }.map(EarnedMedal.init)
     }
 
     private func report(_ progress: Double) {
@@ -213,6 +219,7 @@ public final class InsightsModel {
                 snapshot: snapshot, lastNight: lastNight, history: history,
                 nutrition: nutritionDays, bodyWeightKg: bodyWeightKg, bodyWeights: bodyWeights, trials: trials,
                 weightStepKg: Format.weightStepKg,
+                milestoneRules: Format.weightUnit == .pounds ? .pounds : .kilograms,
                 plannedRoutineID: plannedRoutineID, isDemo: false, now: date
             )
         } else {

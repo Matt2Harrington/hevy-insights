@@ -20,6 +20,7 @@ enum MedalMaterials {
             case .silver: UIColor(red: 0.82, green: 0.83, blue: 0.86, alpha: 1)
             case .bronze: UIColor(red: 0.66, green: 0.40, blue: 0.24, alpha: 1)
             case .unstruck: UIColor(red: 0.30, green: 0.32, blue: 0.36, alpha: 1)
+            case .steel: UIColor(red: 0.86, green: 0.87, blue: 0.90, alpha: 1)
             }
         material.baseColor = .init(tint: color)
         material.metallic = 1.0
@@ -35,6 +36,7 @@ enum MedalMaterials {
                 switch finish {
                 case .gold: 0.86
                 case .silver: 0.62
+                case .steel: 0.5
                 case .bronze, .unstruck: 0.5
                 }
             material.baseColor = .init(tint: color.darkened(to: ground))
@@ -59,6 +61,7 @@ enum MedalMaterials {
         switch finish {
         case .gold: color = UIColor(red: 0, green: 0.36, blue: 0.85, alpha: 1)
         case .silver: color = UIColor(red: 0.03, green: 0.07, blue: 0.16, alpha: 1)
+        case .steel: color = UIColor(red: 0.58, green: 0.03, blue: 0.07, alpha: 1)
         case .bronze, .unstruck: return nil
         }
         var material = PhysicallyBasedMaterial()
