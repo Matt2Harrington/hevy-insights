@@ -30,6 +30,9 @@ enum Format {
         weightUnit == .pounds ? kilograms * 2.204_622_6 : kilograms
     }
 
+    /// The smallest step weights usually go up by, in kilograms: 2.5 kg or 5 lb.
+    static var weightStepKg: Double { weightUnit == .pounds ? 5 / 2.204_622_6 : 2.5 }
+
     static func weight(_ kilograms: Double, places: ClosedRange<Int> = 0...1) -> String {
         Measurement(value: weightValue(kilograms), unit: weightUnit == .pounds ? UnitMass.pounds : UnitMass.kilograms)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(places))))

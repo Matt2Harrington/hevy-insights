@@ -15,9 +15,10 @@ public struct InsightsTodayView: View {
         NavigationStack {
             LoadedContent(model: model, emptyTitle: "No Hevy history yet") { content in
                 TodaySections(
-                    briefing: content.today, lifts: content.lifts, routines: content.routines,
+                    briefing: content.today, lifts: content.lifts, trials: content.trials, routines: content.routines,
                     hasHealthAccess: model.recovery.access == .requested,
                     showsNutrition: model.nutrition != nil || content.isDemo, isDemo: content.isDemo,
+                    stopFollowing: { id in Task { await model.stopFollowing(id) } },
                     plannedRoutineID: $model.plannedRoutineID
                 )
             }
@@ -40,11 +41,13 @@ public struct InsightsTodayView: View {
 private struct TodaySections: View {
     let briefing: TodayBriefing
     let lifts: [LiftReport]
+    let trials: [TrialReport]
     let routines: [RoutineChoice]
     let hasHealthAccess: Bool
     /// False when the host has no food log, so nothing about food is shown at all.
     let showsNutrition: Bool
     let isDemo: Bool
+    let stopFollowing: (TrialReport.ID) -> Void
     @Binding var plannedRoutineID: String?
 
     var body: some View {
@@ -53,6 +56,10 @@ private struct TodaySections: View {
                 .entrance(order: 0)
             InsightsSection(insights: Insight.all(today: briefing, lifts: lifts))
                 .entrance(order: 1)
+            if !trials.isEmpty {
+                TrialsSection(trials: trials, stopFollowing: isDemo ? nil : stopFollowing)
+                    .entrance(order: 1)
+            }
             WeekSection(week: briefing.week)
                 .entrance(order: 2)
             RecoverySection(trends: briefing.recovery, drivers: briefing.result.drivers, hasAccess: hasHealthAccess)
@@ -73,6 +80,7 @@ private struct TodaySections: View {
             }
             PlanSection(
                 plan: briefing.plan, wasPicked: briefing.planWasPicked || isDemo, routines: routines,
+                nextMedals: lifts.compactMap(\.nextMedal), isBackingOff: briefing.result.call == .backOff,
                 plannedRoutineID: $plannedRoutineID
             )
             .entrance(order: 7)

@@ -35,6 +35,10 @@ struct LiftReport: Identifiable, Equatable {
     let windowDays: Int
     let baselineDays: Int
     let assessedAt: Date
+    /// What would beat its best. Nil when nothing sensible would.
+    let nextMedal: NextMedal?
+    /// Changes saved for this lift, newest first.
+    let trials: [TrialReport]
 }
 
 struct LiftVolume: Identifiable, Equatable {
@@ -78,7 +82,14 @@ struct InsightsContent: Equatable {
     let lifts: [LiftReport]
     /// Every personal record ever set, newest first.
     let medals: [Medal]
+    /// One for each main lift that has a record to beat, nearest first.
+    let nextMedals: [NextMedal]
+    /// Saved routine changes, newest first.
+    let trials: [TrialReport]
     let routines: [RoutineChoice]
+
+    /// True when today's call is to do less than planned, so nothing should urge a record attempt.
+    var isBackingOff: Bool { today.result.call == .backOff }
 }
 
 enum InsightsAnalysis {
@@ -88,7 +99,8 @@ enum InsightsAnalysis {
 
     static func make(
         snapshot: HevySnapshot, lastNight: DailyHealth?, history: [DailyHealth],
-        nutrition: [DailyNutrition] = [], bodyWeightKg: Double? = nil,
+        nutrition: [DailyNutrition] = [], bodyWeightKg: Double? = nil, bodyWeights: [DailyBodyWeight] = [],
+        trials: [RoutineTrial] = [], weightStepKg: Double = RoutineChangeBuilder.weightStep,
         plannedRoutineID: String?, isDemo: Bool, now: Date
     ) -> InsightsContent {
         let detector = PlateauDetector()
@@ -96,21 +108,33 @@ enum InsightsAnalysis {
         let histories = TrainingHistory.liftHistories(from: snapshot.workouts)
         let mainLifts = TrainingHistory.mainLifts(from: histories, now: now)
 
+        let health = history + (lastNight.map { [$0] } ?? [])
+        let trialReports = trials.sorted { $0.savedAt > $1.savedAt }.map { trial in
+            TrialReport(trial: trial, review: trial.review(in: snapshot.workouts, histories: histories, now: now))
+        }
         let templates = Dictionary(snapshot.templates.map { ($0.id, $0) }) { first, _ in first }
         let reports = mainLifts.map { lift in
             let assessment = detector.assess(sessions: lift.sessions, now: now)
             // Explanations are only looked for once a lift has actually stalled.
             let findings =
                 assessment.status == .stalled
-                ? diagnosis.diagnose(sessions: lift.sessions, now: now, nutrition: nutrition, bodyWeightKg: bodyWeightKg)
+                ? diagnosis.diagnose(
+                    sessions: lift.sessions, now: now, nutrition: nutrition, bodyWeightKg: bodyWeightKg, health: health,
+                    placements: TrainingHistory.placements(of: lift.id, in: snapshot.workouts, templates: snapshot.templates),
+                    bodyWeights: bodyWeights
+                )
                 : []
+            let trend = OneRepMax.trend(of: lift.sessions)
+            let next = RecordPlanner().next(
+                sessions: lift.sessions, status: assessment.status, weightStepKg: weightStepKg, now: now
+            )
             return LiftReport(
                 id: lift.id,
                 name: lift.name,
                 assessment: assessment,
                 primaryMuscle: templates[lift.id]?.primaryMuscleGroup,
                 secondaryMuscles: templates[lift.id]?.secondaryMuscleGroups ?? [],
-                trend: OneRepMax.trend(of: lift.sessions),
+                trend: trend,
                 records: LiftRecords(sessions: lift.sessions),
                 log: TrainingHistory.log(of: lift.id, in: snapshot.workouts),
                 sessionVolumes: TrainingVolume.perSession(of: lift.sessions),
@@ -118,13 +142,17 @@ enum InsightsAnalysis {
                 likelyFindings: findings.filter { $0.verdict == .holds }.map { finding in
                     FindingReport(
                         finding: finding,
-                        change: RoutineChangeBuilder.change(for: finding.kind, lift: lift, snapshot: snapshot, now: now)
+                        change: RoutineChangeBuilder.change(
+                            for: finding.kind, lift: lift, snapshot: snapshot, weightStep: weightStepKg, now: now
+                        )
                     )
                 },
                 otherFindings: findings.filter { $0.verdict != .holds },
                 windowDays: detector.settings.windowDays,
                 baselineDays: detector.settings.baselineDays,
-                assessedAt: now
+                assessedAt: now,
+                nextMedal: next.map { NextMedal(id: lift.id, exercise: lift.name, next: $0, trend: trend) },
+                trials: trialReports.filter { $0.trial.liftID == lift.id }
             )
         }
 
@@ -170,15 +198,28 @@ enum InsightsAnalysis {
                 volumeDays: volumeWeeks * 7,
                 correlations: CorrelationAnalysis().analyze(
                     training: TrainingDay.all(from: histories.map(\.sessions)),
-                    health: history + (lastNight.map { [$0] } ?? []), nutrition: nutrition, now: now
+                    health: health, nutrition: nutrition, now: now
                 )
             ),
             lifts: byAttention(reports),
             medals: MedalCase.medals(from: snapshot.workouts, templates: snapshot.templates),
+            nextMedals: nearestFirst(reports.compactMap(\.nextMedal)),
+            trials: trialReports,
             routines: snapshot.routines
                 .map { RoutineChoice(id: $0.id, title: $0.title) }
                 .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         )
+    }
+
+    /// Medals with a forecast first, soonest first, then those within reach, then the rest.
+    private static func nearestFirst(_ medals: [NextMedal]) -> [NextMedal] {
+        func rank(_ medal: NextMedal) -> Int {
+            if case .weeks(let weeks, _) = medal.next.forecast { return weeks.upperBound }
+            return medal.next.isWithinReach ? 1_000 : 2_000
+        }
+        return medals.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
     }
 
     /// Stalled lifts first, then progressing ones, then those with too little data.

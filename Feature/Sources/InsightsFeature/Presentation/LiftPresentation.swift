@@ -44,6 +44,9 @@ struct LiftPresentation {
 }
 
 struct FindingPresentation: Identifiable {
+    /// False for sleep, food and body weight, which are not changed through a routine.
+    var canChangeRoutine: Bool { ![.recovery, .nutrition, .bodyWeight].contains(id) }
+
     let id: Finding.Kind
     let title: LocalizedStringResource
     let evidence: LocalizedStringResource
@@ -84,11 +87,44 @@ struct FindingPresentation: Identifiable {
             default:
                 evidence = "\(days) logged days in the last 5 weeks."
             }
+        case .recovery(let sleep, let sleepIsLower, let hrv, let hrvIsLower):
+            let sleepText = sleep.map {
+                String(localized: "Sleep \(Format.decimal($0.during)) h a night over the last 5 weeks, against \(Format.decimal($0.before)) h before.")
+            }
+            let hrvText = hrv.map {
+                String(localized: "Heart rate variability \(Format.decimal($0.during, places: 0)) ms, against \(Format.decimal($0.before, places: 0)) ms before.")
+            }
+            // What stands out goes first.
+            let parts = hrvIsLower && !sleepIsLower ? [hrvText, sleepText] : [sleepText, hrvText]
+            evidence = "\(parts.compactMap(\.self).joined(separator: " "))"
+        case .fatigue(let sets, let estimate):
+            evidence = """
+                \(Format.decimal(sets.during)) working sets a week over the last 5 weeks, against \(Format.decimal(sets.before)) \
+                in the 5 weeks before. The average session's estimated 1RM went from \(Format.weight(estimate.before)) to \
+                \(Format.weight(estimate.during)) (\(Format.percentChange(estimate.change))).
+                """
+        case .order(let late, let sessions, let earlierShare):
+            if let earlierShare, late > 0 {
+                evidence = """
+                    After other work for the same muscles in \(late) of \(sessions) recent sessions, and in \
+                    \(Format.percent(earlierShare)) of sessions in the 8 weeks before.
+                    """
+            } else {
+                evidence = "After other work for the same muscles in \(late) of \(sessions) recent sessions."
+            }
+        case .bodyWeight(let weight):
+            evidence = """
+                About \(Format.weight(weight.during)) over the last 2 weeks, against \(Format.weight(weight.before)) around the start \
+                of the stall (\(Format.percentChange(weight.change))).
+                """
         case nil:
             evidence =
-                finding.kind == .nutrition
-                ? "Too little food logged to check this. About 2 weeks of logged days are needed."
-                : "Not enough sessions to check this."
+                switch finding.kind {
+                case .nutrition: "Too little food logged to check this. About 2 weeks of logged days are needed."
+                case .recovery: "Too few nights in Apple Health to check this. About 2 weeks are needed, both during and before the stall."
+                case .bodyWeight: "Too few weigh-ins in Apple Health to check this. 3 are needed around the start of the stall and 3 in the last 2 weeks."
+                case .frequency, .staleStimulus, .fatigue, .order: "Not enough sessions to check this."
+                }
         }
     }
 
@@ -102,6 +138,16 @@ struct FindingPresentation: Identifiable {
             case .nutrition(_, _, _, false, _, true): "Protein on the low side"
             default: "Eating less, or low protein"
             }
+        case .recovery:
+            switch finding.evidence {
+            case .recovery(_, true, _, true): "Sleeping less, with lower heart rate variability"
+            case .recovery(_, true, _, false): "Sleeping less than before the stall"
+            case .recovery(_, false, _, true): "Lower heart rate variability than before the stall"
+            default: "Poorer recovery than before the stall"
+            }
+        case .fatigue: "More work, weaker sessions"
+        case .order: "Done after the same muscles are tired"
+        case .bodyWeight: "Losing body weight"
         }
     }
 
@@ -115,6 +161,10 @@ struct FindingPresentation: Identifiable {
             } else {
                 "Consider more protein across the day."
             }
+        case .recovery: "Consider protecting your sleep for a few weeks before changing the training."
+        case .fatigue: "Take a lighter week, with about half the sets."
+        case .order: "Put this lift first in the session."
+        case .bodyWeight: "A stall is common while losing weight. Holding your numbers is a good result, so no change is needed."
         }
     }
 }

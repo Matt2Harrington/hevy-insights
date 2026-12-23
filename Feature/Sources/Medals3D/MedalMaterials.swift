@@ -19,21 +19,23 @@ enum MedalMaterials {
             case .gold: UIColor(red: 1.0, green: 0.76, blue: 0.30, alpha: 1)
             case .silver: UIColor(red: 0.82, green: 0.83, blue: 0.86, alpha: 1)
             case .bronze: UIColor(red: 0.66, green: 0.40, blue: 0.24, alpha: 1)
+            case .unstruck: UIColor(red: 0.30, green: 0.32, blue: 0.36, alpha: 1)
             }
         material.baseColor = .init(tint: color)
         material.metallic = 1.0
-        // Bronze has lost its polish.
+        // Bronze has lost its polish, and bare metal never had any.
+        let isDull = finish == .bronze || finish == .unstruck
         switch surface {
-        case .polished: material.roughness = finish == .bronze ? 0.36 : 0.2
+        case .polished: material.roughness = isDull ? 0.36 : 0.2
         case .blasted:
-            material.roughness = finish == .bronze ? 0.55 : 0.42
+            material.roughness = isDull ? 0.55 : 0.42
             // Darker than the lettering, so the number reads at the size of a thumbnail. Bronze has
             // no enamel to set its lettering off, and old bronze darkens most where it is lowest.
             let ground: CGFloat =
                 switch finish {
                 case .gold: 0.86
                 case .silver: 0.62
-                case .bronze: 0.5
+                case .bronze, .unstruck: 0.5
                 }
             material.baseColor = .init(tint: color.darkened(to: ground))
             if let grain = await grain() {
@@ -51,13 +53,13 @@ enum MedalMaterials {
         return material
     }
 
-    /// The coloured ring behind the lettering. Bronze has none.
+    /// The coloured ring behind the lettering. Bronze and bare metal have none.
     static func enamel(_ finish: MedalDesign.Finish) -> PhysicallyBasedMaterial? {
         let color: UIColor
         switch finish {
         case .gold: color = UIColor(red: 0, green: 0.36, blue: 0.85, alpha: 1)
         case .silver: color = UIColor(red: 0.03, green: 0.07, blue: 0.16, alpha: 1)
-        case .bronze: return nil
+        case .bronze, .unstruck: return nil
         }
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: color)

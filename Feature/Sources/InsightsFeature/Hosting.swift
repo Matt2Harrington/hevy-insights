@@ -75,6 +75,13 @@ public protocol NutritionSource: AnyObject {
     func dailyNutrition(days: Int, endingAt now: Date) async -> [DailyNutrition]
     /// The person's latest body weight. Used only to express protein per kg; nil when unknown.
     func bodyWeightKg() async -> Double?
+    /// One entry per calendar day weighed, for the `days` up to and including today. A host that
+    /// only knows the latest weight can leave this out.
+    func dailyBodyWeight(days: Int, endingAt now: Date) async -> [DailyBodyWeight]
+}
+
+extension NutritionSource {
+    public func dailyBodyWeight(days: Int, endingAt now: Date) async -> [DailyBodyWeight] { [] }
 }
 
 /// A host with no health data to offer. The feature then works from Hevy alone and says so.

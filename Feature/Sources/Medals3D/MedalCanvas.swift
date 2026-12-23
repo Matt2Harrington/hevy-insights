@@ -133,7 +133,8 @@ final class MedalCanvasView: UIView {
 
     private var isInSight: Bool {
         guard let window, bounds.width > 0, bounds.height > 0 else { return false }
-        return convert(bounds, to: window).intersects(window.bounds)
+        // The first frame is drawn wherever it is, for a medal that waits out of sight to come in.
+        return onFirstFrame != nil || convert(bounds, to: window).intersects(window.bounds)
     }
 
     @objc private func tick(_ clock: CADisplayLink) {

@@ -93,14 +93,167 @@ import Testing
     @Test func findingsThatHoldComeFirstMostConfidentFirst() {
         // Twice a week (frequency does not hold) at an unchanged top set (stale stimulus holds).
         let twiceWeekly = diagnosis.diagnose(sessions: sessions((0..<10).map { ($0 * 3 + 1, 100, 5) }), now: now)
-        // With no food log, the nutrition check was not tested and comes last.
-        #expect(twiceWeekly.map(\.kind) == [.staleStimulus, .frequency, .nutrition])
-        #expect(twiceWeekly.map(\.verdict) == [.holds, .doesNotHold, .notEnoughData])
+        // Everything that needs more than the lift's own recent sessions was not tested and comes last.
+        #expect(twiceWeekly.map(\.kind) == [.staleStimulus, .frequency, .recovery, .fatigue, .order, .nutrition, .bodyWeight])
+        #expect(twiceWeekly.map(\.verdict) == [.holds, .doesNotHold] + Array(repeating: .notEnoughData, count: 5))
 
         // Both hold for the demo bench; stale stimulus is the more confident of the two.
         let bench = diagnosis.diagnose(sessions: DemoLifts.stalledBench(now: now).sessions, now: now)
-        #expect(bench.map(\.kind) == [.staleStimulus, .frequency, .nutrition])
-        #expect(bench.map(\.verdict) == [.holds, .holds, .notEnoughData])
-        #expect(bench.map(\.confidence) == [.high, .medium, nil])
+        #expect(bench.prefix(3).map(\.kind) == [.staleStimulus, .frequency, .fatigue])
+        #expect(bench.prefix(3).map(\.verdict) == [.holds, .holds, .doesNotHold])
+        #expect(bench.prefix(2).map(\.confidence) == [.high, .medium])
+        #expect(bench.dropFirst(3).allSatisfy { $0.verdict == .notEnoughData })
+    }
+
+    // MARK: Recovery
+
+    /// `during` for the 35 days of the window and `before` for the 55 days ahead of it, with an
+    /// ordinary swing from night to night.
+    func nights(sleep: (before: Double, during: Double)?, hrv: (before: Double, during: Double)? = nil) -> [DailyHealth] {
+        (0..<90).map { daysAgo in
+            let swing = Double(daysAgo % 5) - 2
+            return DailyHealth(
+                date: now.addingTimeInterval(-Double(daysAgo) * 86_400),
+                sleepHours: sleep.map { (daysAgo < 35 ? $0.during : $0.before) + swing * 0.4 },
+                hrvSDNN: hrv.map { (daysAgo < 35 ? $0.during : $0.before) + swing * 4 }
+            )
+        }
+    }
+
+    func recovery(_ health: [DailyHealth]) throws -> Finding {
+        try finding(.recovery, in: diagnosis.diagnose(sessions: [], now: now, health: health))
+    }
+
+    @Test func shorterNightsDuringTheStallHoldForRecovery() throws {
+        let found = try recovery(nights(sleep: (before: 7.5, during: 6.6)))
+
+        #expect(found.verdict == .holds)
+        #expect(found.confidence == .medium)
+        guard case .recovery(let sleep?, true, nil, false) = found.evidence else {
+            Issue.record("Expected shorter sleep, got \(String(describing: found.evidence))")
+            return
+        }
+        #expect(abs(sleep.during - 6.6) < 0.01)
+        #expect(abs(sleep.before - 7.5) < 0.01)
+    }
+
+    @Test func aFewMinutesLessSleepDoesNotHold() throws {
+        #expect(try recovery(nights(sleep: (before: 7.5, during: 7.2))).verdict == .doesNotHold)
+    }
+
+    @Test func lowerVariabilityHoldsOnItsOwn() throws {
+        let found = try recovery(nights(sleep: (before: 7.5, during: 7.5), hrv: (before: 60, during: 50)))
+        #expect(found.verdict == .holds)
+        guard case .recovery(_, false, _, true) = found.evidence else {
+            Issue.record("Expected lower variability only")
+            return
+        }
+    }
+
+    @Test func aBigSwingWithTooFewNightsIsNotTested() throws {
+        let few = nights(sleep: (before: 8, during: 5)).filter { $0.date > now.addingTimeInterval(-45 * 86_400) }
+        #expect(try recovery(few).verdict == .notEnoughData)
+    }
+
+    @Test func aDifferenceInsideTheUsualSwingDoesNotHold() throws {
+        // Nights between 3 and 11 hours: half an hour less on average says nothing.
+        let wild = (0..<90).map { daysAgo in
+            DailyHealth(
+                date: now.addingTimeInterval(-Double(daysAgo) * 86_400),
+                sleepHours: (daysAgo < 35 ? 6.5 : 7.1) + (daysAgo.isMultiple(of: 2) ? 4 : -4)
+            )
+        }
+        #expect(try recovery(wild).verdict == .doesNotHold)
+    }
+
+    // MARK: Fatigue
+
+    /// Sessions of `sets` equal sets.
+    func volume(_ entries: [(daysAgo: Int, weightKg: Double, sets: Int)]) -> [LiftSession] {
+        entries.map { entry in
+            LiftSession(
+                date: now.addingTimeInterval(-Double(entry.daysAgo) * 86_400),
+                sets: Array(repeating: LiftSet(weightKg: entry.weightKg, reps: 5), count: entry.sets)
+            )
+        }
+    }
+
+    @Test func moreSetsWithWeakerSessionsHoldsForFatigue() throws {
+        let sessions = volume(
+            [66, 59, 52, 45, 38].map { ($0, 100, 3) } + [31, 24, 17, 10, 3].map { ($0, 96, 6) }
+        )
+        let found = try finding(.fatigue, in: diagnosis.diagnose(sessions: sessions, now: now))
+
+        #expect(found.verdict == .holds)
+        #expect(found.confidence == .low)
+        guard case .fatigue(let sets, let estimate) = found.evidence else {
+            Issue.record("Expected fatigue evidence")
+            return
+        }
+        #expect(sets == Finding.Comparison(during: 6, before: 3))
+        #expect(abs(estimate.change + 0.04) < 0.001)
+    }
+
+    @Test func moreSetsAtTheSameStrengthIsNotFatigue() throws {
+        let sessions = volume([66, 59, 52, 45, 38].map { ($0, 100, 3) } + [31, 24, 17, 10, 3].map { ($0, 100, 6) })
+        #expect(try finding(.fatigue, in: diagnosis.diagnose(sessions: sessions, now: now)).verdict == .doesNotHold)
+    }
+
+    @Test func weakerSessionsOnTheSameWorkIsNotFatigue() throws {
+        let sessions = volume([66, 59, 52, 45, 38].map { ($0, 100, 3) } + [31, 24, 17, 10, 3].map { ($0, 95, 3) })
+        #expect(try finding(.fatigue, in: diagnosis.diagnose(sessions: sessions, now: now)).verdict == .doesNotHold)
+    }
+
+    // MARK: Order
+
+    func order(_ window: [Int], earlier: [Int]) throws -> Finding {
+        let placements = window.enumerated().map { ($0.offset * 7 + 2, $0.element) }
+            + earlier.enumerated().map { ($0.offset * 7 + 37, $0.element) }
+        return try finding(.order, in: diagnosis.diagnose(sessions: [], now: now, placements: placements.map {
+            LiftPlacement(date: now.addingTimeInterval(-Double($0.0) * 86_400), sameMuscleSetsBefore: $0.1)
+        }))
+    }
+
+    @Test func comingLateHoldsMoreFirmlyWhenItIsNew() throws {
+        let moved = try order([6, 6, 4, 6, 6], earlier: [0, 0, 0, 0])
+        #expect(moved.verdict == .holds)
+        #expect(moved.confidence == .medium)
+        #expect(moved.evidence == .order(sessionsAfterOthers: 5, sessions: 5, earlierShare: 0))
+
+        // It was always done late, also while it improved.
+        let always = try order([6, 6, 4, 6, 6], earlier: [6, 6, 6])
+        #expect(always.verdict == .holds)
+        #expect(always.confidence == .low)
+    }
+
+    @Test func comingFirstMostDaysDoesNotHoldForOrder() throws {
+        #expect(try order([0, 0, 6, 0, 6], earlier: []).verdict == .doesNotHold)
+        #expect(try order([6, 6, 6], earlier: []).verdict == .notEnoughData)
+    }
+
+    // MARK: Body weight
+
+    func bodyWeight(from start: Double, to end: Double) throws -> Finding {
+        let weights = stride(from: 0, through: 48, by: 3).map { daysAgo in
+            DailyBodyWeight(
+                date: now.addingTimeInterval(-Double(daysAgo) * 86_400), weightKg: end + (start - end) * Double(daysAgo) / 48
+            )
+        }
+        return try finding(.bodyWeight, in: diagnosis.diagnose(sessions: [], now: now, bodyWeights: weights))
+    }
+
+    @Test func losingWeightHoldsForBodyWeight() throws {
+        let found = try bodyWeight(from: 84, to: 80)
+        #expect(found.verdict == .holds)
+        guard case .bodyWeight(let weight) = found.evidence else {
+            Issue.record("Expected body weight evidence")
+            return
+        }
+        #expect(weight.during < weight.before)
+    }
+
+    @Test func steadyOrRisingWeightDoesNotHold() throws {
+        #expect(try bodyWeight(from: 82.4, to: 82).verdict == .doesNotHold)
+        #expect(try bodyWeight(from: 80, to: 84).verdict == .doesNotHold)
     }
 }

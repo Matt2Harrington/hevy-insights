@@ -11,6 +11,7 @@ public struct MedalStage: View {
     /// Read out when the back is showing.
     let backLabel: Text
     let turnOverLabel: Text
+    let onReady: @MainActor () -> Void
 
     @State private var spin = MedalSpin()
     @State private var isReady = false
@@ -23,16 +24,24 @@ public struct MedalStage: View {
     ///   - label: What the medal is, for VoiceOver.
     ///   - backLabel: What its back says.
     ///   - turnOverLabel: The name of the action that turns it over.
-    public init(design: MedalDesign, headroom: CGFloat = 0, label: Text, backLabel: Text, turnOverLabel: Text) {
+    ///   - onReady: Called once, when the medal is there to be seen.
+    public init(
+        design: MedalDesign, headroom: CGFloat = 0, label: Text, backLabel: Text, turnOverLabel: Text,
+        onReady: @escaping @MainActor () -> Void = {}
+    ) {
         self.design = design
         self.headroom = headroom
         self.label = label
         self.backLabel = backLabel
         self.turnOverLabel = turnOverLabel
+        self.onReady = onReady
     }
 
     public var body: some View {
-        MedalCanvas(design: design, headroom: headroom, spin: spin) { isReady = true }
+        MedalCanvas(design: design, headroom: headroom, spin: spin) {
+            isReady = true
+            onReady()
+        }
         .opacity(isReady ? 1 : 0)
         .background {
             if !isReady { Blank(headroom: headroom) }

@@ -47,19 +47,29 @@ public final class InsightsModel {
         didSet { rebuild() }
     }
 
+    /// New medals to show over everything else. The view clears it when it has been seen.
+    var medalMoment: MedalMoment?
+
     private let cache: SnapshotCache
+    private let trialStore: TrialStore
     private let defaults: UserDefaults
     private let now: () -> Date
     private var snapshot: HevySnapshot?
     private var healthDays: [DailyHealth] = []
     private var nutritionDays: [DailyNutrition] = []
     private var bodyWeightKg: Double?
+    private var bodyWeights: [DailyBodyWeight] = []
+    private var trials: [RoutineTrial] = []
+    private var lastSynced: Date?
     private var hasStarted = false
 
     private enum Keys {
         static let prefersDemo = "insights.prefersDemo"
         static let weightUnit = "insights.weightUnit"
         static let distanceUnit = "insights.distanceUnit"
+        /// Medals from workouts up to this moment have been seen.
+        static let medalsSeenUntil = "insights.medalsSeenUntil"
+        static let demoMedalSeen = "insights.demoMedalSeen"
     }
 
     /// - Parameters:
@@ -77,6 +87,7 @@ public final class InsightsModel {
         self.recovery = recovery
         self.nutrition = nutrition
         self.cache = SnapshotCache(directory: storageDirectory)
+        self.trialStore = TrialStore(directory: storageDirectory)
         self.defaults = defaults
         self.now = now
         self.prefersDemo = defaults.bool(forKey: Keys.prefersDemo)
@@ -104,10 +115,20 @@ public final class InsightsModel {
             return
         }
         if content == nil { activity = .loading }
-        if snapshot == nil { snapshot = await cache.load() }
+        if snapshot == nil {
+            snapshot = await cache.load()
+            trials = await trialStore.load()
+        }
         await readHealth()
         rebuild()
         await sync()
+    }
+
+    /// Syncs again on coming back to the app, so a workout just finished is there. Does nothing
+    /// within ten minutes of the last sync, or before the first.
+    public func refreshIfStale() async {
+        guard isSignedIn, activity == .idle, let lastSynced, now().timeIntervalSince(lastSynced) > 600 else { return }
+        await reload()
     }
 
     private func sync() async {
@@ -118,6 +139,7 @@ public final class InsightsModel {
                 Task { @MainActor in self?.report(progress) }
             }
             syncError = nil
+            lastSynced = now()
             if let info = try? await client.userInfo() {
                 defaults.set(WeightUnit(hevy: info.weightUnit).rawValue, forKey: Keys.weightUnit)
                 defaults.set(DistanceUnit(hevy: info.distanceUnit).rawValue, forKey: Keys.distanceUnit)
@@ -131,6 +153,27 @@ public final class InsightsModel {
         }
         activity = .idle
         rebuild()
+        if syncError == nil { celebrateNewMedals() }
+    }
+
+    // MARK: New medals
+
+    /// Shows the medals from workouts done since the last look. The first sync of an account only
+    /// notes where its history ends: years of medals at once would mean nothing.
+    private func celebrateNewMedals() {
+        guard !showsDemo, let content, let latest = snapshot?.workouts.map(\.startTime).max() else { return }
+        defer { defaults.set(latest, forKey: Keys.medalsSeenUntil) }
+        guard let seen = defaults.object(forKey: Keys.medalsSeenUntil) as? Date else { return }
+        medalMoment = MedalMoment(content.medals.filter { $0.mark.date > seen }, isDemo: false) ?? medalMoment
+    }
+
+    /// The demo has no new workouts, so its latest medals are shown the first time the case is opened.
+    func celebrateDemoMedals() {
+        guard showsDemo, !defaults.bool(forKey: Keys.demoMedalSeen), let medals = content?.medals,
+            let latest = medals.first?.mark.date
+        else { return }
+        defaults.set(true, forKey: Keys.demoMedalSeen)
+        medalMoment = MedalMoment(medals.filter { $0.mark.date == latest }, isDemo: true)
     }
 
     private func report(_ progress: Double) {
@@ -144,6 +187,7 @@ public final class InsightsModel {
         healthDays = await recovery.dailyHealth(days: days, endingAt: now())
         nutritionDays = await nutrition?.dailyNutrition(days: days, endingAt: now()) ?? []
         bodyWeightKg = await nutrition?.bodyWeightKg()
+        bodyWeights = await nutrition?.dailyBodyWeight(days: days, endingAt: now()) ?? []
     }
 
     private func rebuild() {
@@ -155,6 +199,7 @@ public final class InsightsModel {
             content = InsightsAnalysis.make(
                 snapshot: DemoHevy.snapshot(now: date), lastNight: health.lastNight, history: health.history,
                 nutrition: DemoDay.nutrition(now: date), bodyWeightKg: DemoDay.bodyWeightKg,
+                bodyWeights: DemoDay.bodyWeights(now: date), trials: DemoHevy.trials(now: date),
                 plannedRoutineID: plannedRoutineID ?? DemoHevy.plannedRoutineID, isDemo: true, now: date
             )
         } else if let snapshot {
@@ -166,7 +211,8 @@ public final class InsightsModel {
             let history = healthDays.filter { $0.date < calendar.startOfDay(for: date) }
             content = InsightsAnalysis.make(
                 snapshot: snapshot, lastNight: lastNight, history: history,
-                nutrition: nutritionDays, bodyWeightKg: bodyWeightKg,
+                nutrition: nutritionDays, bodyWeightKg: bodyWeightKg, bodyWeights: bodyWeights, trials: trials,
+                weightStepKg: Format.weightStepKg,
                 plannedRoutineID: plannedRoutineID, isDemo: false, now: date
             )
         } else {
@@ -193,6 +239,11 @@ public final class InsightsModel {
     func disconnectHevy() async {
         await hevy.disconnect()
         try? await cache.deleteAll()
+        try? await trialStore.deleteAll()
+        trials = []
+        lastSynced = nil
+        medalMoment = nil
+        defaults.removeObject(forKey: Keys.medalsSeenUntil)
         defaults.removeObject(forKey: Keys.weightUnit)
         defaults.removeObject(forKey: Keys.distanceUnit)
         snapshot = nil
@@ -223,6 +274,9 @@ public final class InsightsModel {
         do {
             let routine = try await client.createRoutine(change.draft)
             snapshot?.routines.append(routine)
+            trials.append(RoutineTrial(change, savedAs: routine, at: now()))
+            // The routine is in Hevy either way; at worst it is not followed after a relaunch.
+            try? await trialStore.save(trials)
             rebuild()
             return .saved(title: routine.title)
         } catch HevyAPIError.routineLimitExceeded {
@@ -232,5 +286,12 @@ public final class InsightsModel {
         } catch {
             return .failed("Hevy did not accept the routine. Nothing was changed. Try again.")
         }
+    }
+
+    /// Forgets a saved change. The routine stays in Hevy.
+    func stopFollowing(_ id: TrialReport.ID) async {
+        trials.removeAll { $0.id == id }
+        try? await trialStore.save(trials)
+        rebuild()
     }
 }

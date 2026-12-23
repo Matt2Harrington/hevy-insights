@@ -16,10 +16,16 @@ struct RoutineChangePresentation {
         case .frequency:
             title = "Add a second weekly session"
             explanation = "The lift is added to the end of another routine you already do, a little lighter than your current top set."
-        case .nutrition:
-            // Never built: eating is not something a routine can change.
+        case .fatigue:
+            title = "Take a lighter week"
+            explanation = "The same exercises and weights with about half the working sets. Use it for a week, then go back to your usual routine."
+        case .order:
+            title = "Do this lift first"
+            explanation = "The lift moves to the front of the session, before other work has tired the same muscles. Nothing else changes."
+        case .recovery, .nutrition, .bodyWeight:
+            // Never built: none of these is something a routine can change.
             title = "No routine change"
-            explanation = "This explanation is about food, which a routine cannot change."
+            explanation = "This explanation is not about the routine."
         }
     }
 

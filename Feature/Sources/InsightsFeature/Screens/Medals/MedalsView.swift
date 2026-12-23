@@ -3,7 +3,8 @@ import InsightsData
 import Medals3D
 import SwiftUI
 
-/// Every personal record as a medal: the latest one live, what the metals mean, and the shelves.
+/// Every personal record as a medal: the latest one live, the ones still to earn, what the metals
+/// mean, and the shelves.
 public struct InsightsMedalsView: View {
     let model: InsightsModel
 
@@ -17,6 +18,9 @@ public struct InsightsMedalsView: View {
                 if let latest = content.medals.first {
                     BalancedColumns {
                         LatestMedalSection(medal: latest)
+                        if !content.nextMedals.isEmpty {
+                            NextMedalsSection(medals: content.nextMedals, isBackingOff: content.isBackingOff)
+                        }
                         MedalSummarySection(medals: content.medals, now: content.today.date)
                     }
                     MedalShelves(medals: content.medals)
@@ -26,10 +30,16 @@ public struct InsightsMedalsView: View {
                     }
                 }
             }
+            .onAppear { model.celebrateDemoMedals() }
             .title(Text("Medals"), after: model.content?.medals.isEmpty == false ? MedalShowcase.usualHeight : nil)
             .navigationDestination(for: Medal.ID.self) { id in
                 if let content = model.content, let medal = content.medals.first(where: { $0.id == id }) {
                     MedalDetailView(medal: medal, line: content.medals.line(of: medal), isDemo: content.isDemo)
+                }
+            }
+            .navigationDestination(for: NextMedal.ID.self) { id in
+                if let content = model.content, let medal = content.nextMedals.first(where: { $0.id == id }) {
+                    NextMedalDetailView(medal: medal, isBackingOff: content.isBackingOff, isDemo: content.isDemo)
                 }
             }
         }
@@ -61,19 +71,36 @@ struct CaseLining: View {
 struct MedalShowcase: View {
     static let usualHeight: CGFloat = 380
 
-    let medal: Medal
+    let design: MedalDesign
+    let glow: Color
+    let label: Text
+    let backLabel: Text
     var height = Self.usualHeight
+    /// Comes down from above on its ribbon and swings to a stop, instead of hanging there already.
+    var dropsIn = false
+    var onLanding: @MainActor () -> Void = {}
 
+    @State private var isHanging = false
+    @State private var swings = 0
     @Environment(\.pageTopInset) private var headroom
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let shown = MedalPresentation(medal)
         MedalStage(
-            design: shown.design, headroom: headroom,
-            label: shown.spoken, backLabel: shown.spokenBack, turnOverLabel: Text("Turn over")
+            design: design, headroom: headroom, label: label, backLabel: backLabel, turnOverLabel: Text("Turn over"),
+            onReady: drop
         )
         // A different medal is a different stage, not the same one with new lettering.
-        .id(shown.design)
+        .id(design)
+        .keyframeAnimator(initialValue: 0.0, trigger: swings) { stage, angle in
+            stage.rotationEffect(.degrees(angle), anchor: .top)
+        } keyframes: { _ in
+            SpringKeyframe(-5, duration: 0.28)
+            SpringKeyframe(3.4, duration: 0.42)
+            SpringKeyframe(-1.8, duration: 0.42)
+            SpringKeyframe(0, duration: 0.6)
+        }
+        .offset(y: dropsIn && !isHanging && !reduceMotion ? -(height + headroom) : 0)
         .frame(maxWidth: .infinity)
         .frame(height: height + headroom)
         .mask {
@@ -87,12 +114,40 @@ struct MedalShowcase: View {
         .background {
             // Far wider than the medal, and faded to nothing long before its own edge.
             RadialGradient(
-                gradient: .fading(medal.mark.standing.glow), center: .center, startRadius: 0, endRadius: height * 0.8
+                gradient: .fading(glow), center: .center, startRadius: 0, endRadius: height * 0.8
             )
             .frame(width: height * 1.6, height: height * 1.6)
             .offset(y: height * 0.12)
             .accessibilityHidden(true)
         }
+    }
+
+    private func drop() {
+        guard dropsIn, !isHanging else { return }
+        guard !reduceMotion else {
+            isHanging = true
+            onLanding()
+            return
+        }
+        withAnimation(.spring(duration: 0.6, bounce: 0.32)) { isHanging = true }
+        Task {
+            // The first time it reaches the end of its ribbon, before it bounces.
+            try? await Task.sleep(for: .milliseconds(330))
+            swings += 1
+            onLanding()
+        }
+    }
+}
+
+extension MedalShowcase {
+    init(
+        medal: Medal, height: CGFloat = usualHeight, dropsIn: Bool = false, onLanding: @escaping @MainActor () -> Void = {}
+    ) {
+        let shown = MedalPresentation(medal)
+        self.init(
+            design: shown.design, glow: medal.mark.standing.glow, label: shown.spoken, backLabel: shown.spokenBack,
+            height: height, dropsIn: dropsIn, onLanding: onLanding
+        )
     }
 }
 

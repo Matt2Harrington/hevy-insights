@@ -100,6 +100,10 @@ private struct ExerciseSection: View {
             }
             if diff.before.isEmpty {
                 Note("Added to this routine.")
+            } else if let place = diff.movedFrom {
+                Note("Moved to the front. It was exercise \(place).")
+            } else if diff.after.count < diff.before.count {
+                Note("^[\(diff.after.count) set](inflect: true) instead of \(diff.before.count).")
             }
             SetTable(
                 columns: RoutineChangePresentation.columns(), rows: RoutineChangePresentation.rows(diff), alignment: .center
@@ -116,7 +120,7 @@ private struct SaveOutcomeNote: View {
         case .saved(let title):
             StatusLabel(
                 status: StatusStyle(symbol: "checkmark.circle.fill", tint: Theme.good),
-                text: "Saved to Hevy as “\(title)”. You will find it with your routines."
+                text: "Saved to Hevy as “\(title)”. You will find it with your routines, and Today will show how the lift does with it."
             )
             .text(.detail)
         case .failed(let message):

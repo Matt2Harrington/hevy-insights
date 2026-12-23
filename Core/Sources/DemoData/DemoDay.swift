@@ -37,6 +37,17 @@ public enum DemoDay {
     /// A made-up body weight, used to express protein per kg.
     public static let bodyWeightKg = 82.0
 
+    /// Weighed twice a week or so, and about steady: 82.6 kg ten weeks ago and 82 kg now.
+    public static func bodyWeights(now: Date) -> [DailyBodyWeight] {
+        let offsets = [0.3, -0.2, 0.1, -0.3, 0.2]
+        return stride(from: 0, through: 70, by: 3).enumerated().map { number, daysAgo in
+            DailyBodyWeight(
+                date: now.addingTimeInterval(-Double(daysAgo) * 86_400),
+                weightKg: bodyWeightKg + Double(daysAgo) / 70 * 0.6 + offsets[number % offsets.count]
+            )
+        }
+    }
+
     /// Ten weeks of a food log that tails off: full meals while the lifts were improving,
     /// less through the five weeks of the stall, and less again in the last week. About one
     /// day in nine was not logged. Today is partly logged, as a real day would be by midday.

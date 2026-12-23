@@ -104,6 +104,16 @@ public final class AppleHealthSource: RecoverySource, NutritionSource {
         return try? await descriptor.result(for: store).first?.quantity.doubleValue(for: .gramUnit(with: .kilo))
     }
 
+    public func dailyBodyWeight(days: Int, endingAt now: Date) async -> [DailyBodyWeight] {
+        guard let store, access == .requested, days > 0 else { return [] }
+        let today = calendar.startOfDay(for: now)
+        guard let start = calendar.date(byAdding: .day, value: -(days - 1), to: today) else { return [] }
+        let weights = await dailyAverage(of: Self.bodyMass, unit: .gramUnit(with: .kilo), from: start, to: now, in: store)
+        return weights.keys.sorted().map { day in
+            DailyBodyWeight(date: day.addingTimeInterval(12 * 3_600), weightKg: weights[day] ?? 0)
+        }
+    }
+
     /// Hours asleep, credited to the day the sleep ended on: last night's sleep belongs to today.
     private func sleepHours(from start: Date, to end: Date, in store: HKHealthStore) async -> [Date: Double] {
         // Sleep that ends on the first day may have started the evening before.

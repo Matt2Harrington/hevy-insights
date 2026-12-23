@@ -118,7 +118,7 @@ extension RecordGrowthSection {
 // MARK: Sharing
 
 /// Shares a picture of the medal. Nothing is sent anywhere until the person picks where.
-private struct MedalShareButton: View {
+struct MedalShareButton: View {
     let medal: Medal
     let isDemo: Bool
 

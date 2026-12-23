@@ -36,6 +36,12 @@ struct LiftDetailView: View {
             case .summary:
                 BalancedColumns {
                     LiftChartSection(lift: lift, presentation: presentation) { tab = .analysis }
+                    if let next = lift.nextMedal {
+                        NextMedalTargetsSection(
+                            medal: next, isBackingOff: model.content?.isBackingOff ?? false,
+                            isDemo: model.showsDemo, namesLift: false
+                        )
+                    }
                     PersonalRecordsSection(records: lift.records)
                     SetRecordsSection(records: lift.records.byReps)
                 }
@@ -45,6 +51,12 @@ struct LiftDetailView: View {
                     LiftFindingsSection(
                         isStalled: lift.assessment.status == .stalled, likely: lift.likelyFindings, other: lift.otherFindings
                     ) { previewed = $0 }
+                    if !lift.trials.isEmpty {
+                        TrialsSection(
+                            trials: lift.trials,
+                            stopFollowing: model.showsDemo ? nil : { id in Task { await model.stopFollowing(id) } }
+                        )
+                    }
                 }
             case .history:
                 LiftHistorySections(name: lift.name, log: lift.log)

@@ -13,13 +13,16 @@ What exists today:
 - **Nutrition**: the last 7 days of eating against your own 4 weeks before, protein per kg of body weight, and the macro split. Food comes from whichever meal-logging app writes to Apple Health; Hevy's API has no nutrition data.
 - **Daily call** with its evidence: each recovery input charted against your own last 4 weeks, and weekly training load against a usual week.
 - **Correlations**: strength, volume, sleep and HRV over the last 90 days, each compared with what came before it (sleep, HRV, resting heart rate, calories, protein, carbs, sets). Each pair opens a chart of the days behind it. A pattern is only claimed when it is clearer than chance and is not just both sides drifting the same way, and it is never called a cause.
-- **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and three plateau checks (training frequency, a repeated top set, and eating less or low protein during the stall).
+- **Lifts**: for each main lift, charts of estimated one-rep max, heaviest weight, best set, session volume and sessions a week; personal records and set records; every past session; a stall detector; and seven plateau checks (training frequency, a repeated top set, shorter sleep or lower HRV, more work with weaker sessions, coming after the same muscles, eating less or low protein, and losing body weight).
 - **Medals**: every personal record you have ever set, as a 3D medal. Gold is still your record, silver was the best of its calendar year, bronze has been beaten. The open medal turns under a finger and leans as you tilt the phone; tap one for the workout that earned it, how the record has grown, and a picture to share. Hevy's API does not return its medals, so they are worked out from the workouts using Hevy's published list of record types.
+- **Next medals**: an unlit medal for each main lift with the sets that would earn it, and a range of weeks when the last 12 weeks show a clear pace. It says so when there is no pace to go by, and to save the attempt on a day the call is to back off.
+- **Medal moment**: a record from a new workout drops in on its ribbon the next time the app is opened and synced.
 - **Routine changes**: a before-and-after preview, saved to Hevy as a new routine. Nothing existing is edited.
+- **Did it work?**: each saved change is followed for 8 weeks from the first workout done with it, comparing the lift with the 5 weeks before. It never says the change is why.
 - **Hevy's look, without the seams**: the same colours, charts, record lists, set tables and routine editor as the Hevy app, on one continuous page under a soft glow instead of divided by bars and grey bands. In light and dark, on phones and on both screens of an iPhone Duo.
 - **Demo mode**: a made-up account run through the same pipeline, shown whenever no account is connected.
 
-Not built yet: the remaining plateau checks (recovery, fatigue, exercise order, body weight), the follow-up report on a change, and a widget.
+Not built yet: a widget.
 
 Connecting with an API key and syncing have been used with a real account. "Connect with Hevy" and saving a routine have not yet; they are covered by unit tests against the published API schema.
 
@@ -50,7 +53,7 @@ Connecting with an API key and syncing have been used with a real account. "Conn
 
 - `HevyAccount`: whether someone is signed in, and a `HevyClient` for them.
 - `RecoverySource`: one `DailyHealth` per day.
-- `NutritionSource` (optional): one `DailyNutrition` per day and a body weight. Leave it out and the nutrition parts are not shown.
+- `NutritionSource` (optional): one `DailyNutrition` per day and a body weight, and optionally one body weight per day. Leave it out and the nutrition parts are not shown.
 
 ```swift
 import InsightsFeature
@@ -77,7 +80,7 @@ The container app uses `ConnectedHevyAccount` from `HevyConnect` and `AppleHealt
 
 Medals may not match Hevy's own one for one: the first time an exercise is done sets the mark to beat and earns nothing here, a session earns each record once, and how Hevy treats either is not documented.
 
-Known gaps for a real integration: strings are not in a string catalog yet, and suggested weights are rounded to 2.5 kg steps even for accounts that use pounds.
+Known gap for a real integration: strings are not in a string catalog yet.
 
 ## Run the tests
 

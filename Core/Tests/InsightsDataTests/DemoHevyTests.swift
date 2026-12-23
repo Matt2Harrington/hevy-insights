@@ -53,7 +53,7 @@ import Testing
         let lifts = DemoLifts.all(now: now) + DemoLifts.earlier(now: now)
         let routineWorkouts = snapshot.workouts.filter { $0.routineID != nil }
         #expect(routineWorkouts.count == lifts.map(\.sessions.count).reduce(0, +))
-        #expect(snapshot.routines.map(\.title) == ["Push Day", "Leg Day", "Pull Day"])
+        #expect(snapshot.routines.map(\.title) == ["Push Day", "Leg Day", "Pull Day", "Pull Day + Squat (Barbell)"])
 
         // Every exercise anywhere in the account has a template.
         let known = Set(snapshot.templates.map(\.id))
@@ -151,6 +151,21 @@ import Testing
         #expect(next?.exercises.map(\.sets) == [3])
         #expect(next?.exercises.map(\.reps) == [5])
         #expect(next?.exercises.map(\.weightKg) == [160])
+    }
+
+    @Test func theSavedChangeHasWorkedOut() throws {
+        let trial = try #require(DemoHevy.trials(now: now).first)
+        #expect(snapshot.routines.contains { $0.id == trial.routineID && $0.title == trial.routineTitle })
+
+        let review = trial.review(
+            in: snapshot.workouts, histories: TrainingHistory.liftHistories(from: snapshot.workouts), now: now
+        )
+
+        #expect(review.status == .improved)
+        #expect(review.start == daysAgo(32))
+        // 132.5 x 5 before, 145 x 5 since.
+        #expect(review.before?.weightKg == 132.5)
+        #expect(review.after?.weightKg == 145)
     }
 
     @Test func theDemoAccountSurvivesTheCache() async throws {

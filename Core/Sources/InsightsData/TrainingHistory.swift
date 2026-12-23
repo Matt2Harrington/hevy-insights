@@ -90,6 +90,27 @@ public enum TrainingHistory {
         return histories.flatMap(\.sessions).sorted { $0.date < $1.date }
     }
 
+    /// Where a lift came in every workout that has it, oldest first. Work counts as being for the
+    /// same muscles when its primary muscle group is one the lift trains, primarily or not.
+    public static func placements(
+        of templateID: String, in workouts: [Workout], templates: [ExerciseTemplate]
+    ) -> [LiftPlacement] {
+        guard let lift = templates.first(where: { $0.id == templateID }) else { return [] }
+        // "Other" says nothing about what is trained, so it matches nothing.
+        let muscles = Set([lift.primaryMuscleGroup] + lift.secondaryMuscleGroups).subtracting([.other])
+        let primary = primaryMuscles(of: templates)
+        return workouts.compactMap { workout -> LiftPlacement? in
+            let entries = workout.exercises.filter { $0.exerciseTemplateID == templateID && $0.sets.contains { ($0.reps ?? 0) > 0 } }
+            guard let place = entries.map(\.index).min() else { return nil }
+            let sets = workout.exercises
+                .filter { $0.index < place && primary[$0.exerciseTemplateID].map(muscles.contains) == true }
+                .flatMap(\.sets)
+                .count { $0.type != .warmup && ($0.reps ?? 0) > 0 }
+            return LiftPlacement(date: workout.startTime, sameMuscleSetsBefore: sets)
+        }
+        .sorted { $0.date < $1.date }
+    }
+
     /// Primary muscle group by template id.
     static func primaryMuscles(of templates: [ExerciseTemplate]) -> [String: MuscleGroup] {
         var primary: [String: MuscleGroup] = [:]

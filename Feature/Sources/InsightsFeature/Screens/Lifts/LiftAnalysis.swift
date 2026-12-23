@@ -29,7 +29,7 @@ struct LiftFindingsSection: View {
     var body: some View {
         PageSection(
             title: likely.isEmpty ? "Possible explanations" : "What most likely explains it",
-            help: "A pattern here is consistent with the stall. It does not prove a cause. Not checked yet: recovery, fatigue, exercise order and body weight."
+            help: "A pattern here is consistent with the stall. It does not prove a cause. Seven things are checked, and with that many one can look likely by chance, so weigh the confidence as well."
         ) {
             if !isStalled {
                 Note("Explanations are only looked for once a lift has stalled.")
@@ -81,8 +81,7 @@ private struct LikelyFinding: View {
                 Button("Preview Routine") { preview(change) }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 2)
-            } else if finding.id != .nutrition {
-                // Food is not changed through a routine, so that finding never has a preview to miss.
+            } else if finding.canChangeRoutine {
                 Note("No routine of yours can be copied for this change, so there is nothing to preview.")
             }
         }

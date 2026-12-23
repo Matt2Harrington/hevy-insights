@@ -221,7 +221,89 @@ import Testing
         #expect(RoutineChangeBuilder.change(for: .frequency, lift: heavyBench, snapshot: everywhere, now: now) == nil)
     }
 
-    // MARK: Both
+    @Test func weightsCanStepInPounds() throws {
+        let snapshot = snapshot([push, legs], performed: [("r-push", 3), ("r-legs", 1)])
+        let fivePounds = 2.267_961_85
+
+        let change = try #require(
+            RoutineChangeBuilder.change(for: .frequency, lift: heavyBench, snapshot: snapshot, weightStep: fivePounds, now: now)
+        )
+
+        // 90% of 100 kg is 198.4 lb, which rounds down to 195.
+        let weight = try #require(change.draft.exercises.last?.sets.first?.weightKg)
+        #expect(abs(weight / fivePounds * 5 - 195) < 0.001)
+    }
+
+    // MARK: A lighter week
+
+    @Test func aLighterWeekKeepsHalfTheWorkingSetsAndEveryWarmUp() throws {
+        let snapshot = snapshot([push, legs], performed: [("r-push", 3), ("r-legs", 1)])
+
+        let change = try #require(RoutineChangeBuilder.change(for: .fatigue, lift: heavyBench, snapshot: snapshot, now: now))
+
+        #expect(change.draft.title == "Push Day (lighter week)")
+        #expect(change.liftID == "bench")
+        // Three working sets become two, and two become one, at the weights they had.
+        #expect(change.draft.exercises.map { $0.sets.map(\.type) } == [[.warmup, .normal, .failure], [.normal]])
+        #expect(change.draft.exercises[0].sets.map(\.weightKg) == [60, 100, 95])
+        #expect(change.diffs.map(\.name) == ["Bench Press", "Fly"])
+        #expect(change.diffs.map(\.before.count) == [4, 2])
+        #expect(change.diffs.map(\.after.count) == [3, 1])
+    }
+
+    @Test func aRoutineOfSingleSetsCannotBeMadeLighter() {
+        let single = routine("r-one", "One", [routineExercise("bench", "Bench Press", [routineSet(0, 100, 5)])])
+        let snapshot = snapshot([single], performed: [("r-one", 3)])
+        #expect(RoutineChangeBuilder.change(for: .fatigue, lift: heavyBench, snapshot: snapshot, now: now) == nil)
+    }
+
+    // MARK: The lift first
+
+    private func late(superset: Int?) -> Routine {
+        Routine(
+            id: "r-late", title: "Chest", updatedAt: daysAgo(100), createdAt: daysAgo(200),
+            exercises: [
+                routineExercise("dip", "Dip", index: 0, [routineSet(0, 10, 8)]),
+                RoutineExercise(
+                    index: 1, title: "Fly", exerciseTemplateID: "fly", supersetID: superset, sets: [routineSet(0, 15, 12)]
+                ),
+                RoutineExercise(
+                    index: 2, title: "Bench Press", exerciseTemplateID: "bench", supersetID: superset, sets: [routineSet(0, 100, 5)]
+                ),
+            ]
+        )
+    }
+
+    @Test func aLateLiftMovesToTheFront() throws {
+        let snapshot = snapshot([late(superset: nil)], performed: [("r-late", 3)])
+
+        let change = try #require(RoutineChangeBuilder.change(for: .order, lift: heavyBench, snapshot: snapshot, now: now))
+
+        #expect(change.draft.title == "Chest (Bench Press first)")
+        #expect(change.draft.exercises.map(\.exerciseTemplateID) == ["bench", "dip", "fly"])
+        #expect(change.diffs.map(\.movedFrom) == [3])
+        #expect(change.diffs.first?.before == change.diffs.first?.after)
+    }
+
+    @Test func aSupersetMovesTogether() throws {
+        let snapshot = snapshot([late(superset: 1)], performed: [("r-late", 3)])
+        let change = try #require(RoutineChangeBuilder.change(for: .order, lift: heavyBench, snapshot: snapshot, now: now))
+        #expect(change.draft.exercises.map(\.exerciseTemplateID) == ["fly", "bench", "dip"])
+    }
+
+    @Test func aLiftThatIsAlreadyFirstStaysWhereItIs() {
+        let snapshot = snapshot([push], performed: [("r-push", 3)])
+        #expect(RoutineChangeBuilder.change(for: .order, lift: heavyBench, snapshot: snapshot, now: now) == nil)
+    }
+
+    // MARK: Every kind
+
+    @Test func sleepFoodAndBodyWeightHaveNoRoutineChange() {
+        let snapshot = snapshot([push, legs], performed: [("r-push", 3), ("r-legs", 1)])
+        for kind in [Finding.Kind.recovery, .nutrition, .bodyWeight] {
+            #expect(RoutineChangeBuilder.change(for: kind, lift: heavyBench, snapshot: snapshot, now: now) == nil)
+        }
+    }
 
     @Test func thereIsNoChangeWithoutAnEstimableSet() {
         let snapshot = snapshot([push, legs], performed: [("r-push", 3), ("r-legs", 1)])
@@ -239,7 +321,7 @@ import Testing
         // Anything derived from 2 kg rounds down to nothing.
         let light = lift([(3, 2, 10)])
 
-        for kind in Finding.Kind.allCases {
+        for kind in [Finding.Kind.staleStimulus, .frequency] {
             #expect(RoutineChangeBuilder.change(for: kind, lift: light, snapshot: snapshot, now: now) == nil)
         }
     }

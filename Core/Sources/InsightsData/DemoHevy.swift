@@ -10,6 +10,9 @@ public enum DemoHevy {
 
     private static let legRoutineID = "demo-leg-day"
     private static let pullRoutineID = "demo-pull-day"
+    private static let squatTrialRoutineID = "demo-pull-day-squat"
+    /// Squats on these days, counted back from now, were done from the changed routine.
+    private static let squatTrialDays: Set<Int> = [32, 25, 18, 11, 4]
 
     private struct Exercise {
         let name: String
@@ -104,10 +107,13 @@ public enum DemoHevy {
                 .sorted { $0.date < $1.date }
             return sessions.enumerated().map { number, session in
                 let end = session.date.addingTimeInterval(3_600)
+                let daysAgo = Int((now.timeIntervalSince(session.date) / 86_400).rounded())
+                let isTrial = exercise.templateID == "demo-squat" && squatTrialDays.contains(daysAgo)
+                let routineID = isTrial ? squatTrialRoutineID : exercise.routineID
                 return Workout(
                     id: "\(exercise.templateID)-\(number + 1)",
-                    title: title(of: exercise.routineID),
-                    routineID: exercise.routineID,
+                    title: title(of: routineID),
+                    routineID: routineID,
                     startTime: session.date, endTime: end, updatedAt: end, createdAt: end,
                     exercises: [
                         WorkoutExercise(
@@ -142,6 +148,13 @@ public enum DemoHevy {
             routine(id: plannedRoutineID, created: created, plan: push),
             routine(id: legRoutineID, created: created, plan: [(name: "Squat (Barbell)", sets: 3, reps: 5, weightKg: 145)]),
             routine(id: pullRoutineID, created: created, plan: [(name: "Deadlift (Barbell)", sets: 3, reps: 5, weightKg: 160)]),
+            routine(
+                id: squatTrialRoutineID, created: now.addingTimeInterval(-34 * 86_400),
+                plan: [
+                    (name: "Deadlift (Barbell)", sets: 3, reps: 5, weightKg: 160),
+                    (name: "Squat (Barbell)", sets: 3, reps: 5, weightKg: 145),
+                ]
+            ),
         ]
 
         let templates = exercises.map { exercise in
@@ -157,10 +170,21 @@ public enum DemoHevy {
         )
     }
 
+    /// One change that was saved five weeks ago and has been used since: a second squat day.
+    public static func trials(now: Date) -> [RoutineTrial] {
+        [
+            RoutineTrial(
+                routineID: squatTrialRoutineID, routineTitle: title(of: squatTrialRoutineID), kind: .frequency,
+                liftID: "demo-squat", liftName: "Squat (Barbell)", savedAt: now.addingTimeInterval(-34 * 86_400)
+            )
+        ]
+    }
+
     private static func title(of routineID: String) -> String {
         switch routineID {
         case plannedRoutineID: DemoDay.plan.title
         case legRoutineID: "Leg Day"
+        case squatTrialRoutineID: "Pull Day + Squat (Barbell)"
         default: "Pull Day"
         }
     }

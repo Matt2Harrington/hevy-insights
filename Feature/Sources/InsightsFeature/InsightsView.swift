@@ -11,11 +11,14 @@ import SwiftUI
 public struct InsightsView: View {
     let model: InsightsModel
 
+    @Environment(\.scenePhase) private var scenePhase
+
     public init(model: InsightsModel) {
         self.model = model
     }
 
     public var body: some View {
+        @Bindable var model = model
         TabView {
             Tab("Today", systemImage: "heart.text.square") {
                 InsightsTodayView(model: model)
@@ -33,6 +36,10 @@ public struct InsightsView: View {
         .tint(Theme.accent)
         .tabBarMinimizeBehavior(.onScrollDown)
         .task { await model.start() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await model.refreshIfStale() } }
+        }
+        .fullScreenCover(item: $model.medalMoment) { MedalMomentView(moment: $0) }
     }
 }
 

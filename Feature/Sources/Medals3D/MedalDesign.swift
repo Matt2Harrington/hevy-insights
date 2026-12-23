@@ -8,6 +8,8 @@ public struct MedalDesign: Hashable, Sendable {
         case silver
         /// Plain bronze gone dull, with no enamel.
         case bronze
+        /// Dark bare metal with no enamel: a medal that has not been earned.
+        case unstruck
     }
 
     /// The small raised picture over the number.
